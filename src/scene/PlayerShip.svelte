@@ -1,13 +1,14 @@
 <script lang="ts">
   import { T, useTask } from '@threlte/core';
-  import type * as THREE from 'three';
-  import { COLORS } from '../game/config';
+  import * as THREE from 'three';
+  import { COLORS, PLAYER } from '../game/config';
   import { getGameContext } from './context';
 
   const { world, worldTask } = getGameContext();
 
   let ship = $state<THREE.Group>();
   let flame = $state<THREE.Mesh>();
+  let muzzles = $state<(THREE.Mesh | undefined)[]>([]);
 
   useTask(
     () => {
@@ -18,6 +19,18 @@
       ship.position.set(p.x, 0, p.z);
       ship.rotation.z = p.bank;
       if (flame) flame.scale.setScalar(0.8 + Math.random() * 0.5);
+
+      // Muzzle flashes: visible for a few frames after each shot, with random size/spin
+      // so consecutive shots don't look identical.
+      for (const m of muzzles) {
+        if (!m) continue;
+        m.visible = p.muzzle > 0;
+        if (m.visible) {
+          const s = 0.7 + Math.random() * 0.6;
+          m.scale.set(s, s, s * 2.2);
+          m.rotation.z = Math.random() * Math.PI;
+        }
+      }
     },
     { after: worldTask },
   );
@@ -31,7 +44,7 @@
     <T.MeshStandardMaterial
       color={COLORS.player}
       emissive={COLORS.player}
-      emissiveIntensity={0.35}
+      emissiveIntensity={0.22}
       flatShading
       metalness={0.3}
       roughness={0.4}
@@ -46,7 +59,7 @@
   {#each [-1, 1] as side (side)}
     <T.Mesh position={[side * 1.35, 0.15, 0.55]} castShadow>
       <T.BoxGeometry args={[0.14, 0.4, 0.9]} />
-      <T.MeshStandardMaterial color={COLORS.player} emissive={COLORS.player} emissiveIntensity={0.6} />
+      <T.MeshStandardMaterial color={COLORS.player} emissive={COLORS.player} emissiveIntensity={0.8} />
     </T.Mesh>
   {/each}
   <!-- cockpit -->
@@ -57,7 +70,23 @@
   <!-- engine flame -->
   <T.Mesh bind:ref={flame} position={[0, 0, 1.25]}>
     <T.SphereGeometry args={[0.28, 8, 6]} />
-    <T.MeshBasicMaterial color="#ffb347" />
+    <T.MeshBasicMaterial color={[1.7, 0.95, 0.3]} />
   </T.Mesh>
+  <!-- muzzle flashes: the one place where the player's shots really bloom -->
+  {#each [-1, 1] as side, i (side)}
+    <T.Mesh
+      bind:ref={muzzles[i]}
+      position={[side * PLAYER.gunOffsetX, 0.05, -1.05]}
+      visible={false}
+    >
+      <T.OctahedronGeometry args={[0.22, 0]} />
+      <T.MeshBasicMaterial
+        color={[3, 2.6, 1.2]}
+        blending={THREE.AdditiveBlending}
+        transparent
+        depthWrite={false}
+      />
+    </T.Mesh>
+  {/each}
   <T.PointLight position={[0, 0.4, 1.4]} color="#ff9d3c" intensity={6} distance={5} />
 </T.Group>

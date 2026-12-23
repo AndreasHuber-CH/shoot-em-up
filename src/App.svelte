@@ -2,6 +2,7 @@
   import { Canvas } from '@threlte/core';
   import { onDestroy } from 'svelte';
   import { Input } from './game/input';
+  import { settings } from './game/ui.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
   import Hud from './ui/Hud.svelte';
@@ -10,7 +11,13 @@
   const world = new World(input);
 
   onDestroy(() => input.dispose());
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.code === 'KeyB' && !e.repeat) settings.bloom = !settings.bloom;
+  }
 </script>
+
+<svelte:window onkeydown={onKeyDown} />
 
 <main>
   <!-- Portrait play area, like a classic vertical shooter. -->

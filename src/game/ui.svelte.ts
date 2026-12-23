@@ -7,3 +7,8 @@ export const ui = $state({
   lives: 0,
   level: 1,
 });
+
+/** Player-adjustable graphics settings. */
+export const settings = $state({
+  bloom: true,
+});

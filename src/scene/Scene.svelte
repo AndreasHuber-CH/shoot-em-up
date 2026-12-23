@@ -2,8 +2,9 @@
   import { T, useTask, useThrelte } from '@threlte/core';
   import * as THREE from 'three';
   import { COLORS, ENEMIES, type EnemyKind } from '../game/config';
-  import { ui } from '../game/ui.svelte';
+  import { settings, ui } from '../game/ui.svelte';
   import type { Bullet, Enemy, Particle, World } from '../game/world';
+  import Bloom from './Bloom.svelte';
   import { setGameContext } from './context';
   import Ground from './Ground.svelte';
   import Instances from './Instances.svelte';
@@ -28,6 +29,8 @@
   setGameContext({ world, worldTask });
 
   // ---- shared geometry & materials
+  // Colors multiplied above 1.0 are "HDR bright" and are what the bloom pass makes glow.
+  const glow = (hex: number, k: number) => new THREE.Color(hex).multiplyScalar(k);
 
   const enemyLook: Record<EnemyKind, { geometry: THREE.BufferGeometry; max: number }> = {
     drone: { geometry: new THREE.OctahedronGeometry(0.85, 0), max: 120 },
@@ -42,10 +45,53 @@
     roughness: 0.5,
   });
 
-  const playerBulletGeo = new THREE.BoxGeometry(0.16, 0.16, 1.1);
-  const playerBulletMat = new THREE.MeshBasicMaterial({ color: COLORS.playerBullet });
-  const enemyBulletGeo = new THREE.SphereGeometry(0.32, 10, 8);
-  const enemyBulletMat = new THREE.MeshBasicMaterial({ color: COLORS.enemyBullet });
+  // Bullets stay just around the bloom threshold so a screen full of them doesn't
+  // light up like a Christmas tree. Their "energy" is shown by trails instead.
+  const playerBulletGeo = new THREE.BoxGeometry(0.14, 0.14, 0.9);
+  const playerBulletMat = new THREE.MeshBasicMaterial({ color: glow(COLORS.playerBullet, 1.15) });
+  const enemyBulletGeo = new THREE.SphereGeometry(0.3, 10, 8);
+  const enemyBulletMat = new THREE.MeshBasicMaterial({ color: glow(COLORS.enemyBullet, 1.1) });
+
+  /**
+   * A flat streak lying on the play plane: bright at the head (local z = 0), fading to
+   * nothing and tapering at the tail (local z = -1). Additive blending makes black invisible,
+   * so the vertex-color gradient is the fade.
+   */
+  function trailGeometry() {
+    const g = new THREE.PlaneGeometry(1, 1);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, 0, -0.5);
+    const pos = g.attributes.position;
+    const colors: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      const head = pos.getZ(i) > -0.5;
+      if (!head) pos.setX(i, pos.getX(i) * 0.25);
+      const c = head ? 1 : 0;
+      colors.push(c, c, c);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    return g;
+  }
+  const trailMaterial = (hex: number, k: number) =>
+    new THREE.MeshBasicMaterial({
+      color: glow(hex, k),
+      vertexColors: true,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    });
+  const trailGeo = trailGeometry();
+  const playerTrailMat = trailMaterial(COLORS.playerBullet, 0.55);
+  const enemyTrailMat = trailMaterial(COLORS.enemyBullet, 0.5);
+
+  /** Orient a trail so its tail points opposite to the bullet's velocity. */
+  function writeTrail(b: Bullet, obj: THREE.Object3D, width: number, length: number) {
+    obj.position.set(b.x, -0.02, b.z);
+    obj.rotation.set(0, Math.atan2(b.vx, b.vz), 0);
+    obj.scale.set(width, 1, length);
+  }
+  const writePlayerTrail = (b: Bullet, obj: THREE.Object3D) => writeTrail(b, obj, 0.22, 3.2);
+  const writeEnemyTrail = (b: Bullet, obj: THREE.Object3D) => writeTrail(b, obj, 0.5, 1.8);
 
   const particleGeo = new THREE.OctahedronGeometry(0.22, 0);
   const particleMat = new THREE.MeshBasicMaterial({
@@ -72,7 +118,7 @@
         break;
     }
     if (e.flash > 0) {
-      color.setRGB(4, 4, 4);
+      color.setRGB(2.2, 2.2, 2.2);
       obj.scale.multiplyScalar(1.12);
     } else {
       color.set(ENEMIES[e.kind].color);
@@ -93,7 +139,7 @@
     obj.position.set(p.x, p.y, p.z);
     obj.rotation.set(p.x, p.z, 0);
     obj.scale.setScalar(p.size * (0.3 + k));
-    color.set(p.color).multiplyScalar(k * 1.5);
+    color.set(p.color).multiplyScalar(k * 2);
   }
 </script>
 
@@ -125,6 +171,10 @@
   }}
 />
 
+{#if settings.bloom}
+  <Bloom />
+{/if}
+
 <Ground />
 <PlayerShip />
 
@@ -140,6 +190,20 @@
   />
 {/each}
 
+<Instances
+  geometry={trailGeo}
+  material={playerTrailMat}
+  max={300}
+  items={() => world.playerBullets}
+  write={writePlayerTrail}
+/>
+<Instances
+  geometry={trailGeo}
+  material={enemyTrailMat}
+  max={400}
+  items={() => world.enemyBullets}
+  write={writeEnemyTrail}
+/>
 <Instances
   geometry={playerBulletGeo}
   material={playerBulletMat}

@@ -18,6 +18,8 @@ export interface Player {
   bank: number;
   fireCd: number;
   invuln: number;
+  /** > 0 for a few frames after each shot; drives the muzzle flash. */
+  muzzle: number;
 }
 
 export interface Enemy {
@@ -158,7 +160,7 @@ export class World {
   // ---------------------------------------------------------------- player
 
   private freshPlayer(): Player {
-    return { x: 0, z: 5, vx: 0, bank: 0, fireCd: 0, invuln: 0 };
+    return { x: 0, z: 5, vx: 0, bank: 0, fireCd: 0, invuln: 0, muzzle: 0 };
   }
 
   private updatePlayer(dt: number) {
@@ -180,9 +182,11 @@ export class World {
     p.bank += (targetBank - p.bank) * Math.min(1, dt * 10);
 
     p.invuln = Math.max(0, p.invuln - dt);
+    p.muzzle = Math.max(0, p.muzzle - dt);
     p.fireCd -= dt;
     if (this.input.fire && p.fireCd <= 0) {
       p.fireCd = PLAYER.fireInterval;
+      p.muzzle = 0.05;
       for (const side of [-1, 1]) {
         this.playerBullets.push({
           x: p.x + side * PLAYER.gunOffsetX,
@@ -323,6 +327,7 @@ export class World {
     const dx = this.player.x - x;
     const dz = this.player.z - z;
     const len = Math.hypot(dx, dz) || 1;
+    this.muzzleFlash(x, z, 1.4);
     this.enemyBullets.push({
       x,
       z,
@@ -333,6 +338,7 @@ export class World {
   }
 
   private fireSpread(x: number, z: number, count: number, step: number) {
+    this.muzzleFlash(x, z + 1.5, 2.4);
     for (let i = 0; i < count; i++) {
       const a = (i - (count - 1) / 2) * step;
       this.enemyBullets.push({
@@ -449,6 +455,23 @@ export class World {
         dead: false,
       });
     }
+  }
+
+  /** A brief bright blob where an enemy shot comes out. */
+  private muzzleFlash(x: number, z: number, size: number) {
+    this.particles.push({
+      x,
+      y: 0.2,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      life: 0.09,
+      maxLife: 0.09,
+      size,
+      color: COLORS.enemyBullet,
+      dead: false,
+    });
   }
 
   private updateParticles(dt: number) {

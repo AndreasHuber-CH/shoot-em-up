@@ -27,7 +27,7 @@
     <div class="overlay">
       <h1>SHOOT 'EM UP</h1>
       <p class="blink">Press SPACE to start</p>
-      <p class="help">Move: WASD / Arrows &nbsp;·&nbsp; Shoot: SPACE &nbsp;·&nbsp; Pause: P</p>
+      <p class="help">Move: WASD / Arrows &nbsp;·&nbsp; Shoot: SPACE &nbsp;·&nbsp; Pause: P &nbsp;·&nbsp; Bloom: B</p>
       {#if SKIP_LEVEL_ENABLED}
         <p class="help dev">Dev: TAB skips to the next level</p>
       {/if}
