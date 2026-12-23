@@ -11,4 +11,5 @@ export const ui = $state({
 /** Player-adjustable graphics settings. */
 export const settings = $state({
   bloom: true,
+  sound: true,
 });

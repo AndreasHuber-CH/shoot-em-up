@@ -7,6 +7,7 @@ import {
   WORLD,
   type EnemyKind,
 } from './config';
+import type { SoundType } from '../audio/sfx';
 import type { Input } from './input';
 
 export type GameState = 'menu' | 'playing' | 'paused' | 'gameover';
@@ -153,6 +154,12 @@ export class World {
   /** One shared point light that flashes at the latest big explosion. */
   blastLight = { x: 0, z: 0, power: 0 };
 
+  /**
+   * Sounds triggered during the last update(), with the X position they happened at.
+   * The world doesn't play audio itself; the scene drains this list after each step.
+   */
+  sounds: { type: SoundType; x: number }[] = [];
+
   private spawnTimer = 0;
   /** Fractional particles carried over between frames for the engine trail. */
   private trailAcc = 0;
@@ -180,6 +187,11 @@ export class World {
     this.enemies.length = 0;
     this.playerBullets.length = 0;
     this.enemyBullets.length = 0;
+    this.sound('start');
+  }
+
+  private sound(type: SoundType, x = 0) {
+    this.sounds.push({ type, x });
   }
 
   /**
@@ -197,11 +209,13 @@ export class World {
 
   update(dt: number) {
     const input = this.input;
+    this.sounds.length = 0;
 
     if (this.state === 'menu' || this.state === 'gameover') {
       if (input.wasPressed('Space', 'Enter')) this.start();
     } else if (input.wasPressed('KeyP', 'Escape')) {
       this.state = this.state === 'paused' ? 'playing' : 'paused';
+      this.sound('pause');
     }
 
     if (this.state === 'paused') {
@@ -214,8 +228,10 @@ export class World {
     this.scroll += WORLD.scrollSpeed * dt;
 
     if (this.state === 'playing') {
+      const levelBefore = this.level;
       if (SKIP_LEVEL_ENABLED && input.wasPressed('Tab')) this.skipLevel();
       this.elapsed += dt;
+      if (this.level > levelBefore) this.sound('levelUp');
       this.updatePlayer(dt);
       this.updateSpawner(dt);
     }
@@ -271,6 +287,7 @@ export class World {
     if (this.input.fire && p.fireCd <= 0) {
       p.fireCd = PLAYER.fireInterval;
       p.muzzle = 0.05;
+      this.sound('playerShot', p.x);
       for (const side of [-1, 1]) {
         this.playerBullets.push({
           x: p.x + side * PLAYER.gunOffsetX,
@@ -316,11 +333,14 @@ export class World {
     if (p.invuln > 0) return;
     this.lives--;
     this.blast(p.x, p.z, COLORS.player, 1.5, true);
+    this.sound('playerHit', p.x);
     this.addTrauma(0.6);
     if (this.lives <= 0) {
       this.addTrauma(1);
       this.state = 'gameover';
       this.blast(p.x, p.z, 0xffffff, 2.4, true);
+      this.sound('explosionBig', p.x);
+      this.sound('gameOver');
       this.enemyBullets.length = 0;
     } else {
       p.invuln = PLAYER.invulnTime;
@@ -463,6 +483,7 @@ export class World {
       const px = e.x + Math.cos(a) * r;
       const pz = e.z + Math.sin(a) * r;
       this.explode(px, pz, color, 8, 6);
+      this.sound('pop', px);
       this.ring(px, pz, stats.color, 1.4, 0.22);
       this.addTrauma(0.07);
     }
@@ -470,6 +491,7 @@ export class World {
     if (e.dying <= 0) {
       e.dead = true;
       this.blast(e.x, e.z, stats.color, 2.6, true, HEAVY_BLAST_DAMAGE);
+      this.sound('explosionBig', e.x);
       this.ring(e.x, e.z, 0xffffff, 9, 0.6); // second, wider ring
       this.addTrauma(0.45);
     }
@@ -480,6 +502,7 @@ export class World {
     const dz = this.player.z - z;
     const len = Math.hypot(dx, dz) || 1;
     this.muzzleFlash(x, z, 1.4);
+    this.sound('enemyShot', x);
     this.enemyBullets.push({
       x,
       z,
@@ -491,6 +514,7 @@ export class World {
 
   private fireSpread(x: number, z: number, count: number, step: number) {
     this.muzzleFlash(x, z + 1.5, 2.4);
+    this.sound('spreadShot', x);
     for (let i = 0; i < count; i++) {
       const a = (i - (count - 1) / 2) * step;
       this.enemyBullets.push({
@@ -506,6 +530,7 @@ export class World {
   private damageEnemy(e: Enemy, amount: number) {
     e.hp -= amount;
     e.flash = 0.07;
+    if (e.hp > 0) this.sound('hit', e.x);
     if (e.hp <= 0 && !e.dead && e.dying <= 0) {
       const stats = ENEMIES[e.kind];
       this.score += stats.score;
@@ -515,6 +540,7 @@ export class World {
       } else {
         e.dead = true;
         this.blast(e.x, e.z, stats.color, e.kind === 'weaver' ? 1.3 : 1);
+        this.sound('explosionSmall', e.x);
       }
     }
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Canvas } from '@threlte/core';
   import { onDestroy } from 'svelte';
+  import { sfx } from './audio/sfx';
   import { Input } from './game/input';
   import { settings } from './game/ui.svelte';
   import { World } from './game/world';
@@ -13,8 +14,15 @@
   onDestroy(() => input.dispose());
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.code === 'KeyB' && !e.repeat) settings.bloom = !settings.bloom;
+    sfx.unlock(); // audio may only start after a user gesture
+    if (e.repeat) return;
+    if (e.code === 'KeyB') settings.bloom = !settings.bloom;
+    if (e.code === 'KeyM') settings.sound = !settings.sound;
   }
+
+  $effect(() => {
+    sfx.muted = !settings.sound;
+  });
 </script>
 
 <svelte:window onkeydown={onKeyDown} />

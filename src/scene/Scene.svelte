@@ -1,6 +1,7 @@
 <script lang="ts">
   import { T, useTask, useThrelte } from '@threlte/core';
   import * as THREE from 'three';
+  import { sfx } from '../audio/sfx';
   import { COLORS, ENEMIES, WORLD, type EnemyKind } from '../game/config';
   import { settings, ui } from '../game/ui.svelte';
   import {
@@ -28,6 +29,7 @@
   // Step the simulation once per frame. Capping dt avoids huge jumps after a tab switch.
   const { task: worldTask } = useTask('world', (dt) => {
     world.update(Math.min(dt, 1 / 30));
+    for (const s of world.sounds) sfx.play(s.type, s.x);
     ui.state = world.state;
     ui.score = world.score;
     ui.lives = world.lives;
