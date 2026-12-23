@@ -28,6 +28,34 @@
   // svelte-ignore state_referenced_locally
   setGameContext({ world, worldTask });
 
+  // ---- camera & screen shake
+
+  const CAMERA_POS = new THREE.Vector3(0, 27, 19);
+  const CAMERA_TARGET = new THREE.Vector3(0, 0, -4);
+  const SHAKE_OFFSET = 0.9; // world units at full trauma
+  const SHAKE_ROLL = 0.035; // radians at full trauma
+
+  let camera = $state<THREE.PerspectiveCamera>();
+  let shakeTime = 0;
+  const offset = new THREE.Vector3();
+  const target = new THREE.Vector3();
+
+  useTask(
+    (dt) => {
+      if (!camera) return;
+      shakeTime += dt;
+      const s = world.trauma * world.trauma;
+      // Sums of sines at odd frequencies: jittery but smooth, no per-frame randomness.
+      const t = shakeTime;
+      const n = (a: number, b: number) => (Math.sin(t * a) + Math.sin(t * b * 1.37)) * 0.5;
+      offset.set(n(53, 31) * SHAKE_OFFSET * s, 0, n(47, 29) * SHAKE_OFFSET * s);
+      camera.position.copy(CAMERA_POS).add(offset);
+      camera.lookAt(target.copy(CAMERA_TARGET).add(offset));
+      camera.rotateZ(n(37, 23) * SHAKE_ROLL * s);
+    },
+    { after: worldTask },
+  );
+
   // ---- shared geometry & materials
   // Colors multiplied above 1.0 are "HDR bright" and are what the bloom pass makes glow.
   const glow = (hex: number, k: number) => new THREE.Color(hex).multiplyScalar(k);
@@ -117,7 +145,16 @@
         obj.rotation.set(0, e.t * 0.5, 0);
         break;
     }
-    if (e.flash > 0) {
+    if (e.dying > 0) {
+      // Wreck: rattles in place, swells slightly and flickers between white-hot and dark.
+      const k = 1 - e.dying / ENEMIES[e.kind].deathTime; // 0 → 1 over the death
+      obj.position.x += (Math.random() - 0.5) * 0.35;
+      obj.position.z += (Math.random() - 0.5) * 0.35;
+      obj.rotation.x = (Math.random() - 0.5) * 0.25;
+      obj.scale.multiplyScalar(1 + k * 0.15);
+      if (Math.random() < 0.5) color.setRGB(2.5, 2.5, 2.5);
+      else color.set(ENEMIES[e.kind].color).multiplyScalar(0.35);
+    } else if (e.flash > 0) {
       color.setRGB(2.2, 2.2, 2.2);
       obj.scale.multiplyScalar(1.12);
     } else {
@@ -144,14 +181,7 @@
 </script>
 
 <!-- Tilted perspective camera: this is what makes the top-down view "2.5D". -->
-<T.PerspectiveCamera
-  makeDefault
-  position={[0, 27, 19]}
-  fov={48}
-  near={1}
-  far={120}
-  oncreate={(cam) => cam.lookAt(0, 0, -4)}
-/>
+<T.PerspectiveCamera bind:ref={camera} makeDefault fov={48} near={1} far={120} />
 
 <T.HemisphereLight args={['#8fb8ff', '#1a0f2e', 0.9]} />
 <T.DirectionalLight

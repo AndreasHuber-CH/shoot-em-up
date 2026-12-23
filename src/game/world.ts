@@ -32,6 +32,10 @@ export interface Enemy {
   hp: number;
   fireCd: number;
   flash: number;
+  /** Seconds left of a staged death; > 0 means "exploding", no longer a threat or target. */
+  dying: number;
+  /** Countdown to the next small blast while dying. */
+  popCd: number;
   dead: boolean;
 }
 
@@ -79,6 +83,8 @@ export class World {
   lives: number = PLAYER.lives;
   elapsed = 0;
   scroll = 0;
+  /** Screen shake amount, 0..1. The camera shakes by trauma², so small hits stay subtle. */
+  trauma = 0;
 
   player: Player = this.freshPlayer();
   enemies: Enemy[] = [];
@@ -105,6 +111,7 @@ export class World {
     this.lives = PLAYER.lives;
     this.elapsed = 0;
     this.spawnTimer = 1;
+    this.trauma = 0;
     this.player = this.freshPlayer();
     this.player.invuln = 1;
     this.enemies.length = 0;
@@ -121,6 +128,10 @@ export class World {
     this.spawnTimer = Math.min(this.spawnTimer, 0.5);
   }
 
+  addTrauma(amount: number) {
+    this.trauma = Math.min(1, this.trauma + amount);
+  }
+
   update(dt: number) {
     const input = this.input;
 
@@ -134,6 +145,8 @@ export class World {
       input.endFrame();
       return;
     }
+
+    this.trauma = Math.max(0, this.trauma - dt * 1.4);
 
     this.scroll += WORLD.scrollSpeed * dt;
 
@@ -204,7 +217,9 @@ export class World {
     if (p.invuln > 0) return;
     this.lives--;
     this.explode(p.x, p.z, COLORS.player, 40, 12);
+    this.addTrauma(0.6);
     if (this.lives <= 0) {
+      this.addTrauma(1);
       this.state = 'gameover';
       this.explode(p.x, p.z, 0xffffff, 60, 18);
       this.enemyBullets.length = 0;
@@ -226,6 +241,8 @@ export class World {
       hp: ENEMIES[kind].hp,
       fireCd: rand(0.8, 2),
       flash: 0,
+      dying: 0,
+      popCd: 0,
       dead: false,
     });
   }
@@ -290,6 +307,12 @@ export class World {
       const stats = ENEMIES[e.kind];
       e.t += dt;
       e.flash = Math.max(0, e.flash - dt);
+
+      if (e.dying > 0) {
+        this.updateDying(e, dt);
+        continue;
+      }
+
       e.z += stats.speed * dt;
 
       switch (e.kind) {
@@ -320,6 +343,33 @@ export class World {
       }
 
       if (e.z > FIELD.despawnZ) e.dead = true;
+    }
+  }
+
+  /**
+   * Staged death for big enemies: the wreck stops, flickers and shakes (see Scene.svelte)
+   * while small blasts pop across its body, then it goes up in one big explosion.
+   */
+  private updateDying(e: Enemy, dt: number) {
+    const stats = ENEMIES[e.kind];
+    e.dying -= dt;
+    e.z += WORLD.scrollSpeed * 0.25 * dt; // drift slowly with the ground, as if losing power
+
+    e.popCd -= dt;
+    if (e.popCd <= 0) {
+      e.popCd = rand(0.05, 0.09);
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * stats.radius;
+      const color = Math.random() < 0.5 ? 0xffffff : stats.color;
+      this.explode(e.x + Math.cos(a) * r, e.z + Math.sin(a) * r, color, 8, 6);
+      this.addTrauma(0.07);
+    }
+
+    if (e.dying <= 0) {
+      e.dead = true;
+      this.explode(e.x, e.z, stats.color, 80, 15);
+      this.explode(e.x, e.z, 0xffffff, 30, 8);
+      this.addTrauma(0.45);
     }
   }
 
@@ -354,11 +404,16 @@ export class World {
   private damageEnemy(e: Enemy, amount: number) {
     e.hp -= amount;
     e.flash = 0.07;
-    if (e.hp <= 0 && !e.dead) {
-      e.dead = true;
-      this.score += ENEMIES[e.kind].score;
-      const big = e.kind === 'heavy';
-      this.explode(e.x, e.z, ENEMIES[e.kind].color, big ? 70 : 22, big ? 14 : 9);
+    if (e.hp <= 0 && !e.dead && e.dying <= 0) {
+      const stats = ENEMIES[e.kind];
+      this.score += stats.score;
+      if (stats.deathTime > 0) {
+        e.dying = stats.deathTime;
+        e.popCd = 0;
+      } else {
+        e.dead = true;
+        this.explode(e.x, e.z, stats.color, 22, 9);
+      }
     }
   }
 
@@ -383,7 +438,7 @@ export class World {
     for (const b of this.playerBullets) {
       if (b.dead) continue;
       for (const e of this.enemies) {
-        if (e.dead) continue;
+        if (e.dead || e.dying > 0) continue;
         const r = ENEMIES[e.kind].radius;
         if (Math.abs(b.x - e.x) < r && Math.abs(b.z - e.z) < r + 0.4) {
           b.dead = true;
@@ -405,7 +460,7 @@ export class World {
     }
 
     for (const e of this.enemies) {
-      if (e.dead) continue;
+      if (e.dead || e.dying > 0) continue;
       const r = PLAYER.radius + ENEMIES[e.kind].radius * 0.8;
       if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 < r * r && p.invuln <= 0) {
         this.damageEnemy(e, e.kind === 'heavy' ? 4 : 99);
