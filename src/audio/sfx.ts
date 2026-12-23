@@ -84,12 +84,19 @@ class Sfx {
   private impactBus?: GainNode;
   private detailBus?: GainNode;
   private reverbSend?: GainNode;
+  private musicBus?: GainNode;
   private white?: AudioBuffer;
   private brown?: AudioBuffer;
   private driveCurve?: Float32Array<ArrayBuffer>;
   private recent = new Map<SoundType, number[]>();
   /** Density level of the sound currently being built; also scales its reverb send. */
   private level = 1;
+
+  /** The shared audio graph for the music engine; undefined until unlock() was called. */
+  get graph() {
+    if (!this.ctx) return undefined;
+    return { ctx: this.ctx, music: this.musicBus!, reverb: this.reverbSend! };
+  }
 
   /** Browsers only allow audio after a user gesture: call this from a key/click handler. */
   unlock() {
@@ -340,6 +347,8 @@ class Sfx {
     const detailBus = ctx.createGain();
     impactBus.connect(master);
     detailBus.connect(master);
+    const musicBus = ctx.createGain();
+    musicBus.connect(master);
 
     // Reverb: a generated impulse response (decaying stereo noise) — gives sounds space and weight.
     const reverb = ctx.createConvolver();
@@ -371,6 +380,7 @@ class Sfx {
     this.impactBus = impactBus;
     this.detailBus = detailBus;
     this.reverbSend = reverbSend;
+    this.musicBus = musicBus;
     this.white = white;
     this.brown = brown;
     this.driveCurve = curve;
@@ -386,13 +396,18 @@ class Sfx {
     return buf;
   }
 
-  /** Briefly pull the detail bus (shots, hits) down so big impacts cut through. */
+  /** Briefly pull shots/hits (and a little of the music) down so big impacts cut through. */
   private duck(now: number) {
-    const g = this.detailBus!.gain;
-    g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(0.35, now + 0.02);
-    g.linearRampToValueAtTime(1, now + 0.6);
+    for (const [bus, depth] of [
+      [this.detailBus!, 0.35],
+      [this.musicBus!, 0.6],
+    ] as const) {
+      const g = bus.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(depth, now + 0.02);
+      g.linearRampToValueAtTime(1, now + 0.6);
+    }
   }
 
   // ----------------------------------------------------------- primitives

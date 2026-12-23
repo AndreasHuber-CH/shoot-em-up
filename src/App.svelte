@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Canvas } from '@threlte/core';
   import { onDestroy } from 'svelte';
+  import { music } from './audio/music';
   import { sfx } from './audio/sfx';
   import { Input } from './game/input';
   import { settings } from './game/ui.svelte';
@@ -18,10 +19,12 @@
     if (e.repeat) return;
     if (e.code === 'KeyB') settings.bloom = !settings.bloom;
     if (e.code === 'KeyM') settings.sound = !settings.sound;
+    if (e.code === 'KeyN') settings.music = !settings.music;
   }
 
   $effect(() => {
     sfx.muted = !settings.sound;
+    music.setEnabled(settings.sound && settings.music);
   });
 </script>
 

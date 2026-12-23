@@ -12,4 +12,5 @@ export const ui = $state({
 export const settings = $state({
   bloom: true,
   sound: true,
+  music: true,
 });
