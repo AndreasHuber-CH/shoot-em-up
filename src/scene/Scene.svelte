@@ -1,9 +1,18 @@
 <script lang="ts">
   import { T, useTask, useThrelte } from '@threlte/core';
   import * as THREE from 'three';
-  import { COLORS, ENEMIES, type EnemyKind } from '../game/config';
+  import { COLORS, ENEMIES, WORLD, type EnemyKind } from '../game/config';
   import { settings, ui } from '../game/ui.svelte';
-  import type { Bullet, Enemy, Particle, World } from '../game/world';
+  import {
+    ringRadius,
+    type Bullet,
+    type Debris,
+    type Enemy,
+    type Particle,
+    type Ring,
+    type Scorch,
+    type World,
+  } from '../game/world';
   import Bloom from './Bloom.svelte';
   import { setGameContext } from './context';
   import Ground from './Ground.svelte';
@@ -171,6 +180,74 @@
     obj.scale.setScalar(1 + Math.sin(pulse * 20 + b.x) * 0.15);
   };
 
+  // ---- explosion effects
+
+  const ringGeo = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  function writeRing(r: Ring, obj: THREE.Object3D, color: THREE.Color) {
+    const t = 1 - r.life / r.maxLife; // 0 → 1
+    obj.position.set(r.x, 0.1, r.z);
+    obj.scale.setScalar(ringRadius(r)); // same radius the shockwave damages with
+    color.set(r.color).multiplyScalar((1 - t) * 1.6);
+  }
+
+  const debrisGeo = new THREE.DodecahedronGeometry(0.18, 0);
+  const debrisMat = new THREE.MeshLambertMaterial({ flatShading: true });
+  const HOT = new THREE.Color(3, 1.4, 0.4);
+  const COLD = new THREE.Color(0.12, 0.1, 0.16);
+  function writeDebris(d: Debris, obj: THREE.Object3D, color: THREE.Color) {
+    obj.position.set(d.x, d.y, d.z);
+    obj.rotation.set(d.rx, d.ry, 0);
+    obj.scale.setScalar(d.size * Math.min(1, d.life / 0.5)); // shrink away at the end
+    color.copy(HOT).lerp(COLD, Math.min(1, d.age / 0.9)); // glowing hot, cools down
+  }
+
+  /** Dark in the middle, no effect (white) at the rim; multiply blending darkens the ground. */
+  function scorchGeometry() {
+    const g = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+    const colors: number[] = [];
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      const c = i === 0 ? 0.15 : 1; // vertex 0 is the center
+      colors.push(c, c, c);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    return g;
+  }
+  const scorchGeo = scorchGeometry();
+  const scorchMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    blending: THREE.MultiplyBlending,
+    premultipliedAlpha: true,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  function writeScorch(s: Scorch, obj: THREE.Object3D) {
+    const age = s.maxLife - s.life;
+    obj.position.set(s.x, WORLD.groundY + 0.02, s.z);
+    obj.rotation.set(0, s.rot, 0);
+    // Pops in quickly, slowly shrinks away during the last 1.5 s.
+    obj.scale.setScalar(s.size * Math.min(1, 0.6 + age * 3) * Math.min(1, s.life / 1.5));
+  }
+
+  let blastLight = $state<THREE.PointLight>();
+  useTask(
+    () => {
+      if (!blastLight) return;
+      const b = world.blastLight;
+      blastLight.position.set(b.x, 1.5, b.z);
+      blastLight.intensity = b.power;
+    },
+    { after: worldTask },
+  );
+
   function writeParticle(p: Particle, obj: THREE.Object3D, color: THREE.Color) {
     const k = p.life / p.maxLife;
     obj.position.set(p.x, p.y, p.z);
@@ -219,6 +296,20 @@
     castShadow
   />
 {/each}
+
+<T.PointLight bind:ref={blastLight} color="#ffb070" intensity={0} distance={22} decay={1.5} />
+
+<Instances geometry={scorchGeo} material={scorchMat} max={80} items={() => world.scorches} write={writeScorch} />
+<Instances
+  geometry={debrisGeo}
+  material={debrisMat}
+  max={400}
+  items={() => world.debris}
+  write={writeDebris}
+  colored
+  castShadow
+/>
+<Instances geometry={ringGeo} material={ringMat} max={80} items={() => world.rings} write={writeRing} colored />
 
 <Instances
   geometry={trailGeo}

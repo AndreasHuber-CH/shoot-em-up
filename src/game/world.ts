@@ -64,7 +64,61 @@ export interface Particle {
 /** Tab skips to the next level. Only in `npm run dev`, not in production builds. */
 export const SKIP_LEVEL_ENABLED = import.meta.env.DEV;
 
-const rand =(min: number, max: number) => min + Math.random() * (max - min);
+/** Expanding shockwave ring on the play plane. */
+export interface Ring {
+  x: number;
+  z: number;
+  life: number;
+  maxLife: number;
+  radius: number;
+  color: number;
+  /** Damage dealt to enemies as the wavefront passes them (0 = harmless, just visual). */
+  damage: number;
+  /** Enemies this wave has already hit, so each is damaged only once. */
+  hits: Enemy[];
+  dead: boolean;
+}
+
+/** Current radius of an expanding ring: fast at first, slowing toward the end. */
+export function ringRadius(r: Ring) {
+  const t = 1 - r.life / r.maxLife;
+  return 0.3 + r.radius * (1 - (1 - t) ** 3);
+}
+
+/** A chunk of wreckage that falls to the ground, bounces and scrolls away. */
+export interface Debris {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  rx: number;
+  ry: number;
+  spin: number;
+  size: number;
+  /** Seconds since spawn; drives the hot → cold color. */
+  age: number;
+  life: number;
+  landed: boolean;
+  dead: boolean;
+}
+
+/** A burn mark on the ground that scrolls away with it. */
+export interface Scorch {
+  x: number;
+  z: number;
+  size: number;
+  rot: number;
+  life: number;
+  maxLife: number;
+  dead: boolean;
+}
+
+/** Kills drones and weavers outright, takes a big chunk out of another heavy. */
+const HEAVY_BLAST_DAMAGE = 6;
+
+const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
 /** Remove entries flagged `dead` in place (no new array each frame). */
 function compact<T extends { dead: boolean }>(arr: T[]) {
@@ -91,6 +145,11 @@ export class World {
   playerBullets: Bullet[] = [];
   enemyBullets: Bullet[] = [];
   particles: Particle[] = [];
+  rings: Ring[] = [];
+  debris: Debris[] = [];
+  scorches: Scorch[] = [];
+  /** One shared point light that flashes at the latest big explosion. */
+  blastLight = { x: 0, z: 0, power: 0 };
 
   private spawnTimer = 0;
 
@@ -161,11 +220,15 @@ export class World {
     this.updateBullets(dt);
     if (this.state === 'playing') this.handleCollisions();
     this.updateParticles(dt);
+    this.updateEffects(dt);
 
     compact(this.enemies);
     compact(this.playerBullets);
     compact(this.enemyBullets);
     compact(this.particles);
+    compact(this.rings);
+    compact(this.debris);
+    compact(this.scorches);
 
     input.endFrame();
   }
@@ -216,12 +279,12 @@ export class World {
     const p = this.player;
     if (p.invuln > 0) return;
     this.lives--;
-    this.explode(p.x, p.z, COLORS.player, 40, 12);
+    this.blast(p.x, p.z, COLORS.player, 1.5, true);
     this.addTrauma(0.6);
     if (this.lives <= 0) {
       this.addTrauma(1);
       this.state = 'gameover';
-      this.explode(p.x, p.z, 0xffffff, 60, 18);
+      this.blast(p.x, p.z, 0xffffff, 2.4, true);
       this.enemyBullets.length = 0;
     } else {
       p.invuln = PLAYER.invulnTime;
@@ -361,14 +424,17 @@ export class World {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * stats.radius;
       const color = Math.random() < 0.5 ? 0xffffff : stats.color;
-      this.explode(e.x + Math.cos(a) * r, e.z + Math.sin(a) * r, color, 8, 6);
+      const px = e.x + Math.cos(a) * r;
+      const pz = e.z + Math.sin(a) * r;
+      this.explode(px, pz, color, 8, 6);
+      this.ring(px, pz, stats.color, 1.4, 0.22);
       this.addTrauma(0.07);
     }
 
     if (e.dying <= 0) {
       e.dead = true;
-      this.explode(e.x, e.z, stats.color, 80, 15);
-      this.explode(e.x, e.z, 0xffffff, 30, 8);
+      this.blast(e.x, e.z, stats.color, 2.6, true, HEAVY_BLAST_DAMAGE);
+      this.ring(e.x, e.z, 0xffffff, 9, 0.6); // second, wider ring
       this.addTrauma(0.45);
     }
   }
@@ -412,7 +478,7 @@ export class World {
         e.popCd = 0;
       } else {
         e.dead = true;
-        this.explode(e.x, e.z, stats.color, 22, 9);
+        this.blast(e.x, e.z, stats.color, e.kind === 'weaver' ? 1.3 : 1);
       }
     }
   }
@@ -471,6 +537,139 @@ export class World {
   }
 
   // ------------------------------------------------------------- particles
+
+  /**
+   * A full explosion: particle burst, core flash, shockwave ring, debris, a scorch mark
+   * on the ground and a light flash. `size` ~1 for a drone, ~2.6 for a heavy.
+   * `major` blasts (the player, heavies) get a wide shockwave, strong light and big scorch;
+   * minor ones keep the particles and debris but stay local so they don't flood the screen.
+   */
+  private blast(x: number, z: number, color: number, size: number, major = false, damage = 0) {
+    this.explode(x, z, color, Math.round(16 * size), 7 + 3 * size);
+
+    // White-hot core: one big, very short particle the bloom picks up.
+    this.particles.push({
+      x,
+      y: 0.3,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      life: 0.1,
+      maxLife: 0.1,
+      size: 3.5 * size,
+      color: 0xffffff,
+      dead: false,
+    });
+
+    if (major) this.ring(x, z, color, 1 + 2.2 * size, 0.3 + 0.08 * size, damage);
+    else this.ring(x, z, color, 0.6 + 0.7 * size, 0.2);
+
+    const pieces = Math.round(3 * size * size);
+    for (let i = 0; i < pieces; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = rand(3, 9) * Math.sqrt(size);
+      this.debris.push({
+        x,
+        y: 0,
+        z,
+        vx: Math.cos(a) * s,
+        vy: rand(3, 11),
+        vz: Math.sin(a) * s,
+        rx: Math.random() * 6,
+        ry: Math.random() * 6,
+        spin: rand(-12, 12),
+        size: rand(0.6, 1.4) * (0.7 + size * 0.2),
+        age: 0,
+        life: rand(3, 4.5),
+        landed: false,
+        dead: false,
+      });
+    }
+
+    const life = 4 + size;
+    this.scorches.push({
+      x,
+      z,
+      size: (major ? 1.1 : 0.6) * size,
+      rot: Math.random() * Math.PI * 2,
+      life,
+      maxLife: life,
+      dead: false,
+    });
+
+    const power = (major ? 35 : 6) * size;
+    if (power >= this.blastLight.power * 0.5) this.blastLight = { x, z, power };
+  }
+
+  private ring(x: number, z: number, color: number, radius: number, life: number, damage = 0) {
+    this.rings.push({ x, z, life, maxLife: life, radius, color, damage, hits: [], dead: false });
+  }
+
+  /** Damaging shockwaves hurt every enemy the wavefront has reached (but never the player). */
+  private shockwaveDamage(r: Ring) {
+    const reach = ringRadius(r);
+    for (const e of this.enemies) {
+      if (e.dead || e.dying > 0 || r.hits.includes(e)) continue;
+      const d = Math.hypot(e.x - r.x, e.z - r.z) - ENEMIES[e.kind].radius;
+      if (d <= reach) {
+        r.hits.push(e);
+        this.sparks(e.x, e.z, ENEMIES[e.kind].color);
+        this.damageEnemy(e, r.damage);
+      }
+    }
+  }
+
+  private updateEffects(dt: number) {
+    const scroll = WORLD.scrollSpeed;
+    const floor = WORLD.groundY;
+
+    for (const r of this.rings) {
+      r.life -= dt;
+      r.z += scroll * 0.5 * dt;
+      if (r.life <= 0) r.dead = true;
+      else if (r.damage > 0) this.shockwaveDamage(r);
+    }
+
+    for (const d of this.debris) {
+      d.age += dt;
+      d.life -= dt;
+      if (d.life <= 0 || d.z > FIELD.despawnZ + 12) {
+        d.dead = true;
+        continue;
+      }
+      if (d.landed) {
+        d.z += scroll * dt; // lies on the ground, which scrolls
+        continue;
+      }
+      d.vy -= 30 * dt; // gravity
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += (d.vz + scroll * 0.6) * dt;
+      d.rx += d.spin * dt;
+      d.ry += d.spin * 0.7 * dt;
+      const bottom = floor + 0.12 * d.size;
+      if (d.y <= bottom) {
+        d.y = bottom;
+        if (d.vy < -6) {
+          d.vy *= -0.3; // bounce
+          d.vx *= 0.5;
+          d.vz *= 0.5;
+          d.spin *= 0.5;
+        } else {
+          d.landed = true;
+        }
+      }
+    }
+
+    for (const s of this.scorches) {
+      s.life -= dt;
+      s.z += scroll * dt;
+      if (s.life <= 0 || s.z > FIELD.despawnZ + 12) s.dead = true;
+    }
+
+    this.blastLight.power *= Math.exp(-10 * dt);
+  }
 
   private explode(x: number, z: number, color: number, count: number, speed: number) {
     for (let i = 0; i < count; i++) {
