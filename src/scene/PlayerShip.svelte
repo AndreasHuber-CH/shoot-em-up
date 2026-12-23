@@ -18,7 +18,13 @@
       ship.visible = (world.state === 'playing' || world.state === 'paused') && !blinking;
       ship.position.set(p.x, 0, p.z);
       ship.rotation.z = p.bank;
-      if (flame) flame.scale.setScalar(0.8 + Math.random() * 0.5);
+      if (flame) {
+        // Flicker, plus throttle: long and bright going forward, a small idle flame going back.
+        const flicker = 0.8 + Math.random() * 0.5;
+        const throttle = 1 + p.thrust * (p.thrust > 0 ? 0.9 : 0.5);
+        flame.scale.set(flicker * (0.85 + throttle * 0.15), flicker, flicker * throttle * 1.3);
+        flame.position.z = 1.25 + (throttle - 1) * 0.3; // stretch backwards, away from the hull
+      }
 
       // Muzzle flashes: visible for a few frames after each shot, with random size/spin
       // so consecutive shots don't look identical.

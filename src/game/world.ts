@@ -16,6 +16,8 @@ export interface Player {
   z: number;
   vx: number;
   bank: number;
+  /** Engine throttle: 1 when pushing forward, -1 when pulling back, smoothed. */
+  thrust: number;
   fireCd: number;
   invuln: number;
   /** > 0 for a few frames after each shot; drives the muzzle flash. */
@@ -152,6 +154,8 @@ export class World {
   blastLight = { x: 0, z: 0, power: 0 };
 
   private spawnTimer = 0;
+  /** Fractional particles carried over between frames for the engine trail. */
+  private trailAcc = 0;
 
   constructor(private input: Input) {}
 
@@ -236,7 +240,7 @@ export class World {
   // ---------------------------------------------------------------- player
 
   private freshPlayer(): Player {
-    return { x: 0, z: 5, vx: 0, bank: 0, fireCd: 0, invuln: 0, muzzle: 0 };
+    return { x: 0, z: 5, vx: 0, bank: 0, thrust: 0, fireCd: 0, invuln: 0, muzzle: 0 };
   }
 
   private updatePlayer(dt: number) {
@@ -256,6 +260,10 @@ export class World {
     // Smoothly roll the ship into turns.
     const targetBank = -mx * 0.6;
     p.bank += (targetBank - p.bank) * Math.min(1, dt * 10);
+    // Forward/back is shown through the engine flame, not by pitching the ship:
+    // from this camera angle a pitched nose reads as climbing/diving.
+    p.thrust += (-mz - p.thrust) * Math.min(1, dt * 8);
+    this.emitEngineTrail(p, dt);
 
     p.invuln = Math.max(0, p.invuln - dt);
     p.muzzle = Math.max(0, p.muzzle - dt);
@@ -272,6 +280,34 @@ export class World {
           dead: false,
         });
       }
+    }
+  }
+
+  /**
+   * Particles streaming out of the engine. More, faster and longer-lived at full throttle,
+   * so the trail stretches out when moving forward and shrinks to a wisp when pulling back.
+   */
+  private emitEngineTrail(p: Player, dt: number) {
+    const forward = Math.max(0, p.thrust);
+    const rate = 40 + 70 * forward - 20 * Math.max(0, -p.thrust); // particles per second
+    this.trailAcc += rate * dt;
+    while (this.trailAcc >= 1) {
+      this.trailAcc -= 1;
+      const life = rand(0.18, 0.28) * (1 + forward * 0.8);
+      this.particles.push({
+        x: p.x + rand(-0.1, 0.1),
+        y: rand(-0.05, 0.05),
+        z: p.z + 1.45,
+        vx: rand(-0.6, 0.6),
+        vy: 0,
+        vz: rand(8, 11) + 10 * forward, // shoots out backwards
+        life,
+        maxLife: life,
+        size: rand(0.45, 0.7),
+        // Dim base color: the renderer brightens particles, and the trail shouldn't bloom much.
+        color: Math.random() < 0.25 ? 0x7a6a40 : 0x7a3410,
+        dead: false,
+      });
     }
   }
 
