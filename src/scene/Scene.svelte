@@ -37,17 +37,25 @@
   // svelte-ignore state_referenced_locally
   setGameContext({ world, worldTask });
 
-  // ---- camera & screen shake
+  // ---- camera: follow + screen shake
 
   const CAMERA_POS = new THREE.Vector3(0, 27, 19);
   const CAMERA_TARGET = new THREE.Vector3(0, 0, -4);
   const SHAKE_OFFSET = 0.9; // world units at full trauma
   const SHAKE_ROLL = 0.035; // radians at full trauma
+  // How much of the player's offset from center the camera follows (0 = fixed, 1 = locked on).
+  const FOLLOW_X = 0.3;
+  const FOLLOW_Z = 0.12;
+  // The look-at point follows less than the camera, so it also turns slightly: a bit of parallax.
+  const FOLLOW_TARGET = 0.6;
+  const FOLLOW_SMOOTHING = 3.5; // higher = snappier
 
   let camera = $state<THREE.PerspectiveCamera>();
   let shakeTime = 0;
   const offset = new THREE.Vector3();
   const target = new THREE.Vector3();
+  const follow = new THREE.Vector3(); // smoothed follow offset
+  const followGoal = new THREE.Vector3();
 
   useTask(
     (dt) => {
@@ -58,8 +66,16 @@
       const t = shakeTime;
       const n = (a: number, b: number) => (Math.sin(t * a) + Math.sin(t * b * 1.37)) * 0.5;
       offset.set(n(53, 31) * SHAKE_OFFSET * s, 0, n(47, 29) * SHAKE_OFFSET * s);
-      camera.position.copy(CAMERA_POS).add(offset);
-      camera.lookAt(target.copy(CAMERA_TARGET).add(offset));
+
+      // Follow the player while playing; glide back to center on menus.
+      const p = world.player;
+      const active = world.state === 'playing' || world.state === 'paused';
+      followGoal.set(active ? p.x * FOLLOW_X : 0, 0, active ? (p.z - 5) * FOLLOW_Z : 0);
+      follow.lerp(followGoal, 1 - Math.exp(-FOLLOW_SMOOTHING * dt));
+
+      camera.position.copy(CAMERA_POS).add(follow).add(offset);
+      target.copy(CAMERA_TARGET).addScaledVector(follow, FOLLOW_TARGET).add(offset);
+      camera.lookAt(target);
       camera.rotateZ(n(37, 23) * SHAKE_ROLL * s);
     },
     { after: worldTask },
