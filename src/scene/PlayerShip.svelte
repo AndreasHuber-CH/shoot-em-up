@@ -1,0 +1,63 @@
+<script lang="ts">
+  import { T, useTask } from '@threlte/core';
+  import type * as THREE from 'three';
+  import { COLORS } from '../game/config';
+  import { getGameContext } from './context';
+
+  const { world, worldTask } = getGameContext();
+
+  let ship = $state<THREE.Group>();
+  let flame = $state<THREE.Mesh>();
+
+  useTask(
+    () => {
+      if (!ship) return;
+      const p = world.player;
+      const blinking = p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0;
+      ship.visible = (world.state === 'playing' || world.state === 'paused') && !blinking;
+      ship.position.set(p.x, 0, p.z);
+      ship.rotation.z = p.bank;
+      if (flame) flame.scale.setScalar(0.8 + Math.random() * 0.5);
+    },
+    { after: worldTask },
+  );
+</script>
+
+<!-- The ship points towards -Z (up the screen). -->
+<T.Group bind:ref={ship}>
+  <!-- fuselage -->
+  <T.Mesh rotation.x={-Math.PI / 2} castShadow>
+    <T.ConeGeometry args={[0.55, 2.4, 6]} />
+    <T.MeshStandardMaterial
+      color={COLORS.player}
+      emissive={COLORS.player}
+      emissiveIntensity={0.35}
+      flatShading
+      metalness={0.3}
+      roughness={0.4}
+    />
+  </T.Mesh>
+  <!-- wings -->
+  <T.Mesh position={[0, -0.05, 0.45]} castShadow>
+    <T.BoxGeometry args={[2.8, 0.12, 0.75]} />
+    <T.MeshStandardMaterial color="#1b6f8a" emissive={COLORS.player} emissiveIntensity={0.15} flatShading />
+  </T.Mesh>
+  <!-- wing tips -->
+  {#each [-1, 1] as side (side)}
+    <T.Mesh position={[side * 1.35, 0.15, 0.55]} castShadow>
+      <T.BoxGeometry args={[0.14, 0.4, 0.9]} />
+      <T.MeshStandardMaterial color={COLORS.player} emissive={COLORS.player} emissiveIntensity={0.6} />
+    </T.Mesh>
+  {/each}
+  <!-- cockpit -->
+  <T.Mesh position={[0, 0.28, -0.1]} scale={[0.7, 0.6, 1.4]}>
+    <T.SphereGeometry args={[0.3, 10, 8]} />
+    <T.MeshStandardMaterial color="#e9fbff" emissive="#9ff3ff" emissiveIntensity={0.5} roughness={0.1} />
+  </T.Mesh>
+  <!-- engine flame -->
+  <T.Mesh bind:ref={flame} position={[0, 0, 1.25]}>
+    <T.SphereGeometry args={[0.28, 8, 6]} />
+    <T.MeshBasicMaterial color="#ffb347" />
+  </T.Mesh>
+  <T.PointLight position={[0, 0.4, 1.4]} color="#ff9d3c" intensity={6} distance={5} />
+</T.Group>

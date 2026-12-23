@@ -1,0 +1,13 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #05040c;
+  color: #e8f6ff;
+  font-family: 'Trebuchet MS', system-ui, sans-serif;
+  overflow: hidden;
+}
+
+#app {
+  height: 100%;
+}
