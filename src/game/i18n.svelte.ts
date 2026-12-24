@@ -10,6 +10,11 @@ const STORAGE_KEY = 'shmup.lang';
 
 const STRINGS = {
   en: {
+    tapStart: 'Tap to start',
+    tapRestart: 'Tap to play again',
+    touchHelp: 'Drag anywhere to move  ·  fires automatically',
+    resume: 'Continue',
+    openSettingsBtn: 'Settings',
     openSettings: 'ENTER: Settings',
     settings: 'SETTINGS',
     masterVolume: 'Volume',
@@ -41,6 +46,11 @@ const STRINGS = {
     colon: ': ',
   },
   fr: {
+    tapStart: 'Touchez pour jouer',
+    tapRestart: 'Touchez pour rejouer',
+    touchHelp: 'Glissez n’importe où pour bouger  ·  tir automatique',
+    resume: 'Reprendre',
+    openSettingsBtn: 'Réglages',
     openSettings: 'ENTRÉE : Réglages',
     settings: 'RÉGLAGES',
     masterVolume: 'Volume',
@@ -72,6 +82,11 @@ const STRINGS = {
     colon: ' : ', // French puts a space before the colon
   },
   de: {
+    tapStart: 'Tippen zum Starten',
+    tapRestart: 'Tippen für ein neues Spiel',
+    touchHelp: 'Irgendwo ziehen zum Bewegen  ·  schießt automatisch',
+    resume: 'Weiter',
+    openSettingsBtn: 'Einstellungen',
     openSettings: 'ENTER: Einstellungen',
     settings: 'EINSTELLUNGEN',
     masterVolume: 'Lautstärke',

@@ -7,7 +7,7 @@
   import { sfx } from '../audio/sfx';
   import { t, toggleLang } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
-  import { settings, VOLUME_STEPS } from '../game/ui.svelte';
+  import { settings, ui, VOLUME_STEPS } from '../game/ui.svelte';
   import type { World } from '../game/world';
 
   interface Props {
@@ -92,6 +92,19 @@
     action();
   }
 
+  /** Touch / click: select the row and act on it (volume rows use their − / + buttons). */
+  function onRowTap(e: PointerEvent, i: number) {
+    e.stopPropagation();
+    selected = i;
+    if (ROWS[i].kind !== 'volume') change(ROWS[i], 0);
+  }
+
+  function onStep(e: PointerEvent, i: number, dir: number) {
+    e.stopPropagation();
+    selected = i;
+    change(ROWS[i], dir);
+  }
+
   const bar = (v: number) => '■'.repeat(v) + '□'.repeat(VOLUME_STEPS - v);
 </script>
 
@@ -101,24 +114,32 @@
   <h2>{T.settings}</h2>
   <ul>
     {#each ROWS as row, i (i)}
-      <li class={{ selected: i === selected }}>
+      <li class={{ selected: i === selected, touch: ui.touch }} onpointerdown={(e) => onRowTap(e, i)}>
         <span class="cursor">{i === selected ? '▸' : ''}</span>
         <span class="name">{label(row)}</span>
         <span class="value">
           {#if row.kind === 'volume'}
-            <span class="bar">{bar(settings[row.key])}</span>
-            <span class="pct">{settings[row.key] * 10}%</span>
+            {#if ui.touch}
+              <button class="step" onpointerdown={(e) => onStep(e, i, -1)}>−</button>
+              <span class="pct">{settings[row.key] * 10}%</span>
+              <button class="step" onpointerdown={(e) => onStep(e, i, 1)}>+</button>
+            {:else}
+              <span class="bar">{bar(settings[row.key])}</span>
+              <span class="pct">{settings[row.key] * 10}%</span>
+            {/if}
           {:else if row.kind === 'toggle'}
             <span class={{ off: !settings[row.key] }}>{settings[row.key] ? T.on : T.off}</span>
           {:else if row.kind === 'lang'}
             {T.langName}
           {/if}
         </span>
-        <span class="key">{row.kind === 'toggle' || row.kind === 'lang' ? row.shortcut : ''}</span>
+        <span class="key">{!ui.touch && (row.kind === 'toggle' || row.kind === 'lang') ? row.shortcut : ''}</span>
       </li>
     {/each}
   </ul>
-  <p class="nav">{T.menuNav}</p>
+  {#if !ui.touch}
+    <p class="nav">{T.menuNav}</p>
+  {/if}
 </div>
 
 <style>
@@ -149,6 +170,8 @@
   }
 
   li {
+    pointer-events: auto;
+    cursor: pointer;
     display: grid;
     grid-template-columns: 1.2em 1fr auto 2em;
     align-items: center;
@@ -157,6 +180,11 @@
     font-size: 16px;
     opacity: 0.65;
     border-radius: 4px;
+  }
+
+  li.touch {
+    padding: 10px;
+    font-size: 15px;
   }
 
   li.selected {
@@ -174,6 +202,20 @@
     gap: 10px;
     align-items: center;
     font-variant-numeric: tabular-nums;
+  }
+
+  .step {
+    pointer-events: auto;
+    width: 36px;
+    height: 32px;
+    font: inherit;
+    font-size: 20px;
+    line-height: 1;
+    color: inherit;
+    background: rgba(53, 232, 255, 0.12);
+    border: 1px solid rgba(53, 232, 255, 0.6);
+    border-radius: 6px;
+    touch-action: none;
   }
 
   .bar {

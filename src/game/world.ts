@@ -24,7 +24,17 @@ export interface Player {
   invuln: number;
   /** > 0 for a few frames after each shot; drives the muzzle flash. */
   muzzle: number;
+  /** Finger movement the ship still has to follow (world units); see updatePlayer. */
+  dragX: number;
+  dragZ: number;
 }
+
+/** World units the ship moves per play-area width of finger movement (≈ 1:1 on screen). */
+const DRAG_SCALE = 24;
+/** Fastest the ship follows a finger, as a multiple of keyboard speed. */
+const DRAG_MAX_SPEED = 2.5;
+/** A tap only restarts after this long on the game over screen, so a panicked tap at death doesn't skip it. */
+const TAP_RESTART_DELAY = 1.2;
 
 export interface Enemy {
   kind: EnemyKind;
@@ -139,6 +149,9 @@ export class World {
   state: GameState = 'menu';
   /** Settings menu shown on top of the pause screen. Its own keys are handled by the HUD. */
   settingsOpen = false;
+  /** Seconds since `state` last changed. */
+  private stateAge = 0;
+  private lastState: GameState = 'menu';
   score = 0;
   lives: number = PLAYER.lives;
   elapsed = 0;
@@ -223,9 +236,15 @@ export class World {
   update(dt: number) {
     const input = this.input;
     this.sounds.length = 0;
+    if (this.state !== this.lastState) {
+      this.lastState = this.state;
+      this.stateAge = 0;
+    }
+    this.stateAge += dt;
 
     if (this.state === 'menu' || this.state === 'gameover') {
-      if (input.wasPressed('Space', 'Enter')) this.start();
+      const tapOk = this.state === 'menu' || this.stateAge > TAP_RESTART_DELAY;
+      if (input.wasPressed('Space', 'Enter') || (tapOk && input.wasPressed('Tap'))) this.start();
     } else if (input.wasPressed('KeyP') || (!this.settingsOpen && input.wasPressed('Escape'))) {
       this.state = this.state === 'paused' ? 'playing' : 'paused';
       this.settingsOpen = false;
@@ -272,7 +291,7 @@ export class World {
   // ---------------------------------------------------------------- player
 
   private freshPlayer(): Player {
-    return { x: 0, z: 5, vx: 0, bank: 0, thrust: 0, fireCd: 0, invuln: 0, muzzle: 0 };
+    return { x: 0, z: 5, vx: 0, bank: 0, thrust: 0, fireCd: 0, invuln: 0, muzzle: 0, dragX: 0, dragZ: 0 };
   }
 
   private updatePlayer(dt: number) {
@@ -285,9 +304,32 @@ export class World {
       mz /= len;
     }
 
-    p.vx = mx * PLAYER.speed;
-    p.x = Math.max(-FIELD.halfWidth, Math.min(FIELD.halfWidth, p.x + p.vx * dt));
-    p.z = Math.max(FIELD.playerMinZ, Math.min(FIELD.playerMaxZ, p.z + mz * PLAYER.speed * dt));
+    let dx = mx * PLAYER.speed * dt;
+    let dz = mz * PLAYER.speed * dt;
+
+    // Touch: follow the finger's movement. Capped per frame so a fast swipe glides
+    // instead of teleporting; the rest is caught up over the next frames.
+    const drag = this.input.dragDelta;
+    p.dragX += drag.x * DRAG_SCALE;
+    p.dragZ += drag.z * DRAG_SCALE;
+    const maxStep = PLAYER.speed * DRAG_MAX_SPEED * dt;
+    const tx = Math.max(-maxStep, Math.min(maxStep, p.dragX));
+    const tz = Math.max(-maxStep, Math.min(maxStep, p.dragZ));
+    p.dragX -= tx;
+    p.dragZ -= tz;
+    dx += tx;
+    dz += tz;
+
+    const x = Math.max(-FIELD.halfWidth, Math.min(FIELD.halfWidth, p.x + dx));
+    const z = Math.max(FIELD.playerMinZ, Math.min(FIELD.playerMaxZ, p.z + dz));
+    // Finger movement past the edge is dropped, so moving back responds immediately.
+    if (x !== p.x + dx) p.dragX = 0;
+    if (z !== p.z + dz) p.dragZ = 0;
+    p.vx = (x - p.x) / dt;
+    mx = Math.max(-1, Math.min(1, p.vx / PLAYER.speed));
+    mz = Math.max(-1, Math.min(1, (z - p.z) / dt / PLAYER.speed));
+    p.x = x;
+    p.z = z;
 
     // Smoothly roll the ship into turns.
     const targetBank = -mx * 0.6;

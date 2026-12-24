@@ -28,6 +28,18 @@
       kv(T.language, 'L'),
     ].join('  ·  '),
   );
+
+  /**
+   * On-screen buttons act like their key, and stop the touch from also reaching
+   * the game (where it would count as a tap / start a drag).
+   */
+  function tapKey(code: string) {
+    return (e: PointerEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      input.press(code);
+    };
+  }
 </script>
 
 <div class="hud">
@@ -46,6 +58,9 @@
         <div class="value lives">{'▲'.repeat(Math.max(0, ui.lives))}</div>
       </div>
     </div>
+    {#if ui.touch && ui.state === 'playing'}
+      <button class="pause-btn" aria-label={T.pause} onpointerdown={tapKey('KeyP')}>❚❚</button>
+    {/if}
   {/if}
 
   {#if ui.state === 'playing' || ui.state === 'paused'}
@@ -61,9 +76,9 @@
   {#if ui.state === 'menu'}
     <div class="overlay">
       <h1>SHOOT 'EM UP</h1>
-      <p class="blink">{T.pressStart}</p>
-      <p class="help">{help}</p>
-      {#if SKIP_LEVEL_ENABLED}
+      <p class="blink">{ui.touch ? T.tapStart : T.pressStart}</p>
+      <p class="help">{ui.touch ? T.touchHelp : help}</p>
+      {#if SKIP_LEVEL_ENABLED && !ui.touch}
         <p class="help dev">{T.devSkip}</p>
       {/if}
     </div>
@@ -72,14 +87,19 @@
   {:else if ui.state === 'paused'}
     <div class="overlay">
       <h2>{T.paused}</h2>
-      <p>{T.pressContinue}</p>
-      <p class="sub">{T.openSettings}</p>
+      {#if ui.touch}
+        <button class="btn" onpointerdown={tapKey('KeyP')}>{T.resume}</button>
+        <button class="btn" onpointerdown={tapKey('Enter')}>{T.openSettingsBtn}</button>
+      {:else}
+        <p>{T.pressContinue}</p>
+        <p class="sub">{T.openSettings}</p>
+      {/if}
     </div>
   {:else if ui.state === 'gameover'}
     <div class="overlay">
       <h2>{T.gameOver}</h2>
       <p class="score">{fmt(ui.score)}</p>
-      <p class="blink">{T.pressRestart}</p>
+      <p class="blink">{ui.touch ? T.tapRestart : T.pressRestart}</p>
     </div>
   {/if}
 </div>
@@ -146,6 +166,42 @@
   p {
     margin: 6px 0;
     font-size: 18px;
+  }
+
+  button {
+    pointer-events: auto;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    text-shadow: inherit;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .btn {
+    min-width: 12em;
+    margin: 8px 0;
+    padding: 12px 20px;
+    font-size: 18px;
+    background: rgba(53, 232, 255, 0.12);
+    border: 1px solid rgba(53, 232, 255, 0.6);
+    border-radius: 6px;
+  }
+
+  .btn:active {
+    background: rgba(53, 232, 255, 0.3);
+  }
+
+  .pause-btn {
+    position: absolute;
+    top: 64px;
+    right: 12px;
+    width: 44px;
+    height: 44px;
+    font-size: 14px;
+    background: rgba(5, 4, 12, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
   }
 
   .sub {

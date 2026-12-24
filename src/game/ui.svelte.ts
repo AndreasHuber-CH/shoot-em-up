@@ -8,6 +8,8 @@ export const ui = $state({
   level: 1,
   themeIndex: 0,
   settingsOpen: false,
+  /** Show touch controls and texts. Starts from the device type, then follows the last input used. */
+  touch: typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches,
 });
 
 /** Volume sliders go from 0 to this many steps. */

@@ -5,7 +5,7 @@
   import { sfx } from './audio/sfx';
   import { Input } from './game/input';
   import { i18n, toggleLang } from './game/i18n.svelte';
-  import { saveSettings, settings, volumeGain } from './game/ui.svelte';
+  import { saveSettings, settings, ui, volumeGain } from './game/ui.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
   import Hud from './ui/Hud.svelte';
@@ -15,8 +15,19 @@
 
   onDestroy(() => input.dispose());
 
+  function onPointer(e: PointerEvent) {
+    sfx.unlock(); // iOS only unlocks audio inside a touch/click handler
+    if (e.type === 'pointerdown') ui.touch = e.pointerType !== 'mouse';
+  }
+
+  // Pause when the tab is hidden or the phone is locked (if a game is running).
+  function onVisibility() {
+    if (document.hidden && ui.state === 'playing') input.press('KeyP');
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     sfx.unlock(); // audio may only start after a user gesture
+    ui.touch = false;
     if (e.repeat) return;
     // Toggles go by the letter printed on the key (e.key), so they match the help text
     // on any layout: on AZERTY, M sits where QWERTY has the comma.
@@ -41,7 +52,8 @@
   });
 </script>
 
-<svelte:window onkeydown={onKeyDown} />
+<svelte:window onkeydown={onKeyDown} onpointerdown={onPointer} onpointerup={onPointer} />
+<svelte:document onvisibilitychange={onVisibility} />
 
 <main>
   <!-- Portrait play area, like a classic vertical shooter. -->
@@ -60,10 +72,20 @@
     place-items: center;
   }
 
+  /* Tall phone screens: play area at the top, so the empty space below is
+     room for the thumb (dragging works anywhere on the screen). */
+  @media (max-aspect-ratio: 3/4) {
+    main {
+      place-items: start center;
+      padding-top: env(safe-area-inset-top);
+      box-sizing: border-box;
+    }
+  }
+
   .stage {
     position: relative;
     aspect-ratio: 3 / 4;
-    height: min(100vh, calc(100vw * 4 / 3));
+    height: min(100dvh, calc(100vw * 4 / 3));
     overflow: hidden;
     box-shadow: 0 0 60px rgba(53, 232, 255, 0.15);
   }

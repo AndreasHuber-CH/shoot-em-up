@@ -6,6 +6,13 @@ body {
   color: #e8f6ff;
   font-family: 'Trebuchet MS', system-ui, sans-serif;
   overflow: hidden;
+  /* Touch: no scrolling, zooming, text selection or tap highlight while playing. */
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #app {
