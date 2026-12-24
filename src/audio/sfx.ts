@@ -10,7 +10,10 @@
  *  - per-type density limits: only N copies per time window, each extra copy quieter
  *  - two buses: "detail" (shots, hits) ducks under "impact" (explosions, player hit)
  *  - a compressor on the output as the final safety net
+ *
+ * Phones get a lighter version (see `lite`): the audio thread has far less headroom there.
  */
+import { releaseWhenDone } from './voices';
 
 export type SoundType =
   | 'playerShot'
@@ -75,6 +78,13 @@ interface NoiseOpts extends Common {
   q?: number;
 }
 
+/** The output of one play() call, shared by all its voices. */
+interface Output {
+  node: GainNode;
+  pan: StereoPannerNode;
+  voices: number;
+}
+
 const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
 
 class Sfx {
@@ -83,6 +93,9 @@ class Sfx {
   volume = 1;
   private masterGain = 1;
   private master?: GainNode;
+
+  /** Phone or tablet: shorter reverb, fewer crackles, bigger audio buffer. */
+  private readonly lite = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
   private ctx?: AudioContext;
   private impactBus?: GainNode;
@@ -140,17 +153,19 @@ class Sfx {
     if (DUCKING.has(type)) this.duck(now);
 
     this.level = level * this.volume;
-    const out = ctx.createGain();
-    out.gain.value = this.level;
+    const gain = ctx.createGain();
+    gain.gain.value = this.level;
     const pan = ctx.createStereoPanner();
     pan.pan.value = Math.max(-0.6, Math.min(0.6, x / 14));
-    out.connect(pan).connect(IMPACT.has(type) ? this.impactBus! : this.detailBus!);
+    gain.connect(pan).connect(IMPACT.has(type) ? this.impactBus! : this.detailBus!);
+    const out: Output = { node: gain, pan, voices: 0 };
 
     const tone = (o: ToneOpts) => this.tone(out, now, o);
     const noise = (o: NoiseOpts) => this.noise(out, now, o);
     /** Scattered tiny crackles after a blast: debris and secondary pops, getting quieter. */
     const crackle = (count: number, spread: number, gain: number) => {
-      for (let i = 0; i < count; i++) {
+      const n = this.lite ? Math.ceil(count / 2) : count;
+      for (let i = 0; i < n; i++) {
         const delay = 0.03 + Math.random() * spread;
         noise({
           filter: 'bandpass',
@@ -348,7 +363,9 @@ class Sfx {
   // ---------------------------------------------------------------- graph
 
   private build() {
-    const ctx = new AudioContext();
+    // The default buffer is as small as possible; on phones, trade a little delay for
+    // enough slack to ride out CPU spikes without dropouts.
+    const ctx = new AudioContext({ latencyHint: this.lite ? 0.08 : 'interactive' });
 
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -16;
@@ -368,7 +385,7 @@ class Sfx {
 
     // Reverb: a generated impulse response (decaying stereo noise) — gives sounds space and weight.
     const reverb = ctx.createConvolver();
-    reverb.buffer = this.impulse(ctx, 2.4, 2.5);
+    reverb.buffer = this.impulse(ctx, this.lite ? 1.2 : 2.4, 2.5);
     const reverbSend = ctx.createGain();
     reverbSend.gain.value = 0.6;
     reverbSend.connect(reverb).connect(master);
@@ -429,8 +446,11 @@ class Sfx {
 
   // ----------------------------------------------------------- primitives
 
-  /** Envelope + optional drive + dry/reverb routing shared by tone() and noise(). */
-  private voice(out: AudioNode, t: number, o: Common) {
+  /**
+   * Envelope + optional drive + dry/reverb routing shared by tone() and noise().
+   * Returns the envelope to feed, and all nodes created, for release().
+   */
+  private voice(out: Output, t: number, o: Common) {
     const ctx = this.ctx!;
     const env = ctx.createGain();
     const attackEnd = t + (o.attack ?? 0.002);
@@ -445,6 +465,7 @@ class Sfx {
       env.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
     }
 
+    const nodes: AudioNode[] = [env];
     let head: AudioNode = env;
     if (o.drive) {
       const pre = ctx.createGain();
@@ -454,22 +475,34 @@ class Sfx {
       const post = ctx.createGain();
       post.gain.value = 1 / Math.sqrt(o.drive);
       env.connect(pre).connect(shaper).connect(post);
+      nodes.push(pre, shaper, post);
       head = post;
     }
-    head.connect(out);
+    head.connect(out.node);
     if (o.wet) {
       const send = ctx.createGain();
       send.gain.value = o.wet * this.level;
       head.connect(send).connect(this.reverbSend!);
+      nodes.push(send);
     }
-    return env;
+    return { env, nodes };
   }
 
-  private tone(out: AudioNode, now: number, o: ToneOpts) {
+  /** Clean up a voice when it ends, and the shared output after its last voice. */
+  private release(out: Output, sources: AudioScheduledSourceNode[], nodes: AudioNode[]) {
+    out.voices++;
+    releaseWhenDone(sources, nodes, () => {
+      if (--out.voices > 0) return;
+      out.node.disconnect();
+      out.pan.disconnect();
+    });
+  }
+
+  private tone(out: Output, now: number, o: ToneOpts) {
     const ctx = this.ctx!;
     const t = now + (o.delay ?? 0);
     const end = t + o.dur + 0.05;
-    const env = this.voice(out, t, o);
+    const { env, nodes } = this.voice(out, t, o);
 
     let input: AudioNode = env;
     if (o.filter) {
@@ -479,9 +512,11 @@ class Sfx {
       f.frequency.setValueAtTime(o.filter.f0, t);
       f.frequency.exponentialRampToValueAtTime(Math.max(20, o.filter.f1), t + o.dur);
       f.connect(env);
+      nodes.push(f);
       input = f;
     }
 
+    const oscs: OscillatorNode[] = [];
     const detunes = o.detune ? [-o.detune, o.detune] : [0];
     for (const cents of detunes) {
       const osc = ctx.createOscillator();
@@ -494,13 +529,16 @@ class Sfx {
       osc.connect(g).connect(input);
       osc.start(t);
       osc.stop(end);
+      oscs.push(osc);
+      nodes.push(g);
     }
+    this.release(out, oscs, nodes);
   }
 
-  private noise(out: AudioNode, now: number, o: NoiseOpts) {
+  private noise(out: Output, now: number, o: NoiseOpts) {
     const ctx = this.ctx!;
     const t = now + (o.delay ?? 0);
-    const env = this.voice(out, t, o);
+    const { env, nodes } = this.voice(out, t, o);
     const src = ctx.createBufferSource();
     src.buffer = o.color === 'brown' ? this.brown! : this.white!;
     const filter = ctx.createBiquadFilter();
@@ -512,6 +550,7 @@ class Sfx {
     // Random start offset so consecutive bursts aren't identical.
     src.start(t, Math.random() * 1.0);
     src.stop(t + o.dur + 0.05);
+    this.release(out, [src], [filter, ...nodes]);
   }
 }
 

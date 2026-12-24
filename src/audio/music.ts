@@ -13,6 +13,7 @@
 import { THEMES, type Chord } from '../game/themes';
 import type { GameState } from '../game/world';
 import { sfx } from './sfx';
+import { releaseWhenDone } from './voices';
 
 type Layer = 'pad' | 'bass' | 'kick' | 'hat' | 'arp' | 'snare' | 'hat16' | 'arpHigh';
 
@@ -177,7 +178,8 @@ class Music {
       if (this.nextTime < ctx.currentTime - 0.1) this.nextTime = ctx.currentTime + 0.05;
 
       if (this.step % STEPS_PER_BAR === 0) this.current = this.pending;
-      this.playStep(this.step, this.nextTime);
+      // Muted music would cost as much CPU as audible music, so only keep the beat.
+      if (this.gain > 0) this.playStep(this.step, this.nextTime);
       this.nextTime += this.stepDur;
       this.step = (this.step + 1) % LOOP_STEPS;
     }
@@ -286,6 +288,8 @@ class Music {
     env.gain.setValueAtTime(o.gain, Math.max(o.t + attack, end));
     env.gain.setTargetAtTime(0, Math.max(o.t + attack, end), release / 4);
 
+    const nodes: AudioNode[] = [env];
+    const oscs: OscillatorNode[] = [];
     let input: AudioNode = env;
     if (o.filter) {
       const f = ctx.createBiquadFilter();
@@ -294,6 +298,7 @@ class Music {
       f.frequency.setValueAtTime(o.filter.f0, o.t);
       if (o.filter.f1) f.frequency.exponentialRampToValueAtTime(o.filter.f1, end);
       f.connect(env);
+      nodes.push(f);
       input = f;
     }
 
@@ -308,6 +313,8 @@ class Music {
       osc.connect(g).connect(input);
       osc.start(o.t);
       osc.stop(end + release + 0.05);
+      oscs.push(osc);
+      nodes.push(g);
     }
 
     env.connect(dest);
@@ -315,8 +322,10 @@ class Music {
       const send = ctx.createGain();
       send.gain.value = wet;
       env.connect(send).connect(this.reverb!);
+      nodes.push(send);
     }
     if (echo) env.connect(this.delayIn!);
+    releaseWhenDone(oscs, nodes);
   }
 
   private kick(t: number) {
@@ -332,6 +341,7 @@ class Music {
     osc.connect(env).connect(this.muffle!);
     osc.start(t);
     osc.stop(t + 0.4);
+    releaseWhenDone([osc], [env]);
   }
 
   private snare(t: number, level: number) {
@@ -351,6 +361,7 @@ class Music {
     env.connect(send).connect(this.reverb!);
     src.start(t, Math.random());
     src.stop(t + 0.25);
+    releaseWhenDone([src], [f, env, send]);
   }
 
   private hat(t: number, gain: number, dur: number) {
@@ -366,6 +377,7 @@ class Music {
     src.connect(f).connect(env).connect(this.muffle!);
     src.start(t, Math.random());
     src.stop(t + dur + 0.02);
+    releaseWhenDone([src], [f, env]);
   }
 
   private noiseBuffer?: AudioBuffer;

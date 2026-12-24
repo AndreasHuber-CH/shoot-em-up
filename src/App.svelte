@@ -8,7 +8,11 @@
   import { saveSettings, settings, ui, volumeGain } from './game/ui.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
+  import AudioDebug from './ui/AudioDebug.svelte';
   import Hud from './ui/Hud.svelte';
+
+  /** Add ?debug to the URL to see audio diagnostics, e.g. on a phone. */
+  const debug = new URLSearchParams(location.search).has('debug');
 
   const input = new Input();
   const world = new World(input);
@@ -64,6 +68,9 @@
     <Hud {world} {input} />
   </div>
 </main>
+{#if debug}
+  <AudioDebug />
+{/if}
 
 <style>
   main {
