@@ -137,6 +137,8 @@ function compact<T extends { dead: boolean }>(arr: T[]) {
  */
 export class World {
   state: GameState = 'menu';
+  /** Settings menu shown on top of the pause screen. Its own keys are handled by the HUD. */
+  settingsOpen = false;
   score = 0;
   lives: number = PLAYER.lives;
   elapsed = 0;
@@ -224,9 +226,12 @@ export class World {
 
     if (this.state === 'menu' || this.state === 'gameover') {
       if (input.wasPressed('Space', 'Enter')) this.start();
-    } else if (input.wasPressed('KeyP', 'Escape')) {
+    } else if (input.wasPressed('KeyP') || (!this.settingsOpen && input.wasPressed('Escape'))) {
       this.state = this.state === 'paused' ? 'playing' : 'paused';
+      this.settingsOpen = false;
       this.sound('pause');
+    } else if (this.state === 'paused' && !this.settingsOpen && input.wasPressed('Enter')) {
+      this.settingsOpen = true;
     }
 
     if (this.state === 'paused') {

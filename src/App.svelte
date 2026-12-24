@@ -5,7 +5,7 @@
   import { sfx } from './audio/sfx';
   import { Input } from './game/input';
   import { i18n, toggleLang } from './game/i18n.svelte';
-  import { settings } from './game/ui.svelte';
+  import { saveSettings, settings, volumeGain } from './game/ui.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
   import Hud from './ui/Hud.svelte';
@@ -33,7 +33,11 @@
 
   $effect(() => {
     sfx.muted = !settings.sound;
+    sfx.volume = volumeGain(settings.sfxVolume);
+    sfx.setMasterVolume(volumeGain(settings.masterVolume));
     music.setEnabled(settings.sound && settings.music);
+    music.setVolume(volumeGain(settings.musicVolume));
+    saveSettings();
   });
 </script>
 
@@ -45,7 +49,7 @@
     <Canvas shadows renderMode="always">
       <Scene {world} />
     </Canvas>
-    <Hud />
+    <Hud {world} {input} />
   </div>
 </main>
 

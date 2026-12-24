@@ -72,6 +72,7 @@ class Music {
   private started = false;
   private timer?: ReturnType<typeof setInterval>;
   private enabled = true;
+  private volume = 1;
 
   private ctx?: AudioContext;
   private out?: GainNode; // on/off + overall music volume
@@ -104,7 +105,21 @@ class Music {
 
   setEnabled(on: boolean) {
     this.enabled = on;
-    if (this.out && this.ctx) this.out.gain.setTargetAtTime(on ? 0.32 : 0, this.ctx.currentTime, 0.1);
+    this.applyGain();
+  }
+
+  /** Music volume as a gain factor, 1 = as designed. */
+  setVolume(gain: number) {
+    this.volume = gain;
+    this.applyGain();
+  }
+
+  private get gain() {
+    return this.enabled ? 0.32 * this.volume : 0;
+  }
+
+  private applyGain() {
+    if (this.out && this.ctx) this.out.gain.setTargetAtTime(this.gain, this.ctx.currentTime, 0.05);
   }
 
   private start() {
@@ -113,7 +128,7 @@ class Music {
     const ctx = graph.ctx;
 
     const out = ctx.createGain();
-    out.gain.value = this.enabled ? 0.32 : 0;
+    out.gain.value = this.gain;
     const muffle = ctx.createBiquadFilter();
     muffle.type = 'lowpass';
     muffle.frequency.value = 20000;
@@ -368,7 +383,9 @@ class Music {
   }
 }
 
-export const music = new Music();
-
-// During development, editing this file would otherwise leave the old instance playing.
-import.meta.hot?.dispose(() => music.dispose());
+// During development, Vite re-runs this module after edits (here or in sfx.ts) without
+// calling a dispose hook, so stop the previous instance explicitly. Otherwise two music
+// engines play over each other and settings only reach the new one.
+const hot = globalThis as { __shmupMusic?: Music };
+hot.__shmupMusic?.dispose();
+export const music = (hot.__shmupMusic = new Music());

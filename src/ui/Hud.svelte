@@ -1,8 +1,16 @@
 <script lang="ts">
   import { i18n, keys, t } from '../game/i18n.svelte';
+  import type { Input } from '../game/input';
   import { THEMES } from '../game/themes';
   import { ui } from '../game/ui.svelte';
-  import { SKIP_LEVEL_ENABLED } from '../game/world';
+  import { SKIP_LEVEL_ENABLED, type World } from '../game/world';
+  import Settings from './Settings.svelte';
+
+  interface Props {
+    world: World;
+    input: Input;
+  }
+  const { world, input }: Props = $props();
 
   const fmt = (n: number) => n.toString().padStart(7, '0');
 
@@ -59,10 +67,13 @@
         <p class="help dev">{T.devSkip}</p>
       {/if}
     </div>
+  {:else if ui.state === 'paused' && ui.settingsOpen}
+    <Settings {world} {input} />
   {:else if ui.state === 'paused'}
     <div class="overlay">
       <h2>{T.paused}</h2>
       <p>{T.pressContinue}</p>
+      <p class="sub">{T.openSettings}</p>
     </div>
   {:else if ui.state === 'gameover'}
     <div class="overlay">
@@ -135,6 +146,11 @@
   p {
     margin: 6px 0;
     font-size: 18px;
+  }
+
+  .sub {
+    font-size: 15px;
+    opacity: 0.75;
   }
 
   .score {

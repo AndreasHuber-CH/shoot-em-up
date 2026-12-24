@@ -52,6 +52,11 @@ export class Input {
     return this.isDown('Space');
   }
 
+  /** Mark a key press as handled elsewhere (e.g. by a menu) so the game doesn't also react. */
+  consume(code: string) {
+    this.pressed.delete(code);
+  }
+
   /** Call once at the end of every simulation step. */
   endFrame() {
     this.pressed.clear();

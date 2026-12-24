@@ -35,6 +35,7 @@
     ui.lives = world.lives;
     ui.level = world.level;
     ui.themeIndex = world.themeIndex;
+    ui.settingsOpen = world.settingsOpen;
   });
 
   // svelte-ignore state_referenced_locally

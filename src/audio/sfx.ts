@@ -79,6 +79,10 @@ const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
 
 class Sfx {
   muted = false;
+  /** Effects volume as a gain factor (1 = as designed). Scales the reverb send too. */
+  volume = 1;
+  private masterGain = 1;
+  private master?: GainNode;
 
   private ctx?: AudioContext;
   private impactBus?: GainNode;
@@ -98,6 +102,18 @@ class Sfx {
     return { ctx: this.ctx, music: this.musicBus!, reverb: this.reverbSend! };
   }
 
+  /** Shut the audio context down (used when the module is hot-reloaded). */
+  dispose() {
+    void this.ctx?.close();
+    this.ctx = undefined;
+  }
+
+  /** Overall volume (effects and music) as a gain factor, 1 = as designed. */
+  setMasterVolume(gain: number) {
+    this.masterGain = gain;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(0.7 * gain, this.ctx.currentTime, 0.05);
+  }
+
   /** Browsers only allow audio after a user gesture: call this from a key/click handler. */
   unlock() {
     if (!this.ctx) this.build();
@@ -107,7 +123,7 @@ class Sfx {
   /** @param x world X position, used for stereo panning. */
   play(type: SoundType, x = 0) {
     const ctx = this.ctx;
-    if (!ctx || this.muted || ctx.state !== 'running') return;
+    if (!ctx || this.muted || this.volume <= 0 || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     // Density limit: drop if too many recent copies, otherwise play quieter the busier it is.
@@ -123,9 +139,9 @@ class Sfx {
 
     if (DUCKING.has(type)) this.duck(now);
 
-    this.level = level;
+    this.level = level * this.volume;
     const out = ctx.createGain();
-    out.gain.value = level;
+    out.gain.value = this.level;
     const pan = ctx.createStereoPanner();
     pan.pan.value = Math.max(-0.6, Math.min(0.6, x / 14));
     out.connect(pan).connect(IMPACT.has(type) ? this.impactBus! : this.detailBus!);
@@ -340,7 +356,7 @@ class Sfx {
     compressor.attack.value = 0.005;
     compressor.release.value = 0.25;
     const master = ctx.createGain();
-    master.gain.value = 0.7;
+    master.gain.value = 0.7 * this.masterGain;
     master.connect(compressor).connect(ctx.destination);
 
     const impactBus = ctx.createGain();
@@ -377,6 +393,7 @@ class Sfx {
     }
 
     this.ctx = ctx;
+    this.master = master;
     this.impactBus = impactBus;
     this.detailBus = detailBus;
     this.reverbSend = reverbSend;
@@ -498,4 +515,8 @@ class Sfx {
   }
 }
 
-export const sfx = new Sfx();
+// Re-running this module during development would otherwise leave the old
+// AudioContext (and anything still connected to it) alive.
+const hot = globalThis as { __shmupSfx?: Sfx };
+hot.__shmupSfx?.dispose();
+export const sfx = (hot.__shmupSfx = new Sfx());

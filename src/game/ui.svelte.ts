@@ -7,11 +7,49 @@ export const ui = $state({
   lives: 0,
   level: 1,
   themeIndex: 0,
+  settingsOpen: false,
 });
 
-/** Player-adjustable graphics settings. */
-export const settings = $state({
+/** Volume sliders go from 0 to this many steps. */
+export const VOLUME_STEPS = 10;
+/** The step that plays at the volume the sounds were designed for; higher boosts. */
+const DESIGN_STEP = 8;
+
+const DEFAULTS = {
   bloom: true,
   sound: true,
   music: true,
-});
+  masterVolume: DESIGN_STEP,
+  sfxVolume: DESIGN_STEP,
+  musicVolume: DESIGN_STEP,
+};
+type Settings = typeof DEFAULTS;
+
+const STORAGE_KEY = 'shmup.settings';
+
+function load(): Settings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    const out = { ...DEFAULTS };
+    for (const k of Object.keys(DEFAULTS) as (keyof Settings)[]) {
+      if (typeof saved[k] === typeof DEFAULTS[k]) (out as Record<string, unknown>)[k] = saved[k];
+    }
+    return out;
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+/** Player-adjustable settings, remembered in this browser. */
+export const settings = $state(load());
+
+export function saveSettings() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // storage blocked: settings just last for this session
+  }
+}
+
+/** Slider step → gain factor. Squared, because loudness is perceived roughly that way. */
+export const volumeGain = (step: number) => (step / DESIGN_STEP) ** 2;
