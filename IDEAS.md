@@ -10,49 +10,25 @@ Pick what sounds fun. Under "Suggested paths" at the bottom are a few orders tha
 
 ---
 
-## Next up: themed worlds
+## Next up: world hazards
 
-Each world gets its own look, sound and feel, instead of one endless neon city.
+The six themed worlds are in (`src/game/themes.ts`): each level has its own look, scenery, enemy colors and music, with a 3 s cross-fade in between. What's still open:
 
-### What a theme defines
+- **(M+) A hazard or twist per world:**
 
-All of these would be data in one place, for example `src/game/themes.ts`, so adding a world means adding one entry:
+| World | Possible twist |
+|---|---|
+| **Neon City** | — |
+| **Desert Canyon** | Sandstorms that briefly reduce visibility |
+| **Frozen Sea** | Glare from the ice; enemies rising out of the water |
+| **Orbital Station** | Laser barriers that switch on and off; a starfield in the background |
+| **Volcano** | Lava bursts from the ground; embers drifting up |
+| **Alien Jungle** | Spore clouds that slow bullets |
 
-- **Ground:** base color, grid style (or no grid), and fog color and distance
-- **Scenery:** the shapes scattered on the ground, which `Ground.svelte` already draws as instanced blocks. They could be buildings, rocks, ice floes, pipes or crystals, each with their own heights, colors and density.
-- **Lighting:** the colors of the sky light, ground light and sun, the sun angle, shadow strength, and the background color
-- **Bloom settings:** some worlds glow more than others
-- **Enemy palette:** the same enemy types in colors that match the world
-- **Music:** key, chord progression, tempo and instrument colors, all fed into `arrangementFor()` in `music.ts`
-- **Optional extras:** a world-specific hazard or enemy type
-
-### World ideas
-
-| World | Look | Possible twist |
-|---|---|---|
-| **Neon city** (current) | Dark blue-purple, grid, low blocks | — |
-| **Desert canyon** | Warm orange and ochre, rocky mesas, dusty haze, low sun with long shadows | Sandstorms that briefly reduce visibility |
-| **Frozen sea** | White and cyan, ice floes on dark water, cold fog | Glare from the ice; enemies rising out of the water |
-| **Orbital station** | Metal panels, pipes and antennas, black background with stars | Laser barriers that switch on and off |
-| **Volcano** | Black rock, glowing lava rivers, embers drifting up | Lava bursts from the ground as a hazard |
-| **Alien jungle** | Glowing plants and mushrooms, purple and green bioluminescence | Spore clouds that slow bullets |
-
-### How worlds change
-
-- **One world per level**, a world every few levels, or a world per campaign stage. It fits best with scripted levels, see section 3.
-- **Transition options:**
-  - Cross-fade the colors and fog while the new scenery scrolls in from the top. This one is seamless.
-  - A short "warp" moment between worlds, with stretched stars, a white-out and a level banner.
-  - Fly over a border: the city turns into desert along a visible edge.
-- **A boss at the end of each world**, themed to it, makes worlds feel like chapters.
-
-### Implementation sketch
-
-1. **(S)** Move the hard-coded colors from `config.ts`, `Ground.svelte` and `Scene.svelte` into a `Theme` object, and build the current look as the first theme.
-2. **(M)** Make `Ground.svelte` and the lights read the active theme. Add 1–2 new themes.
-3. **(S)** Add smooth blending between two themes (lerp colors and fog over a few seconds).
-4. **(M)** Give each theme its own music variation.
-5. **(M+)** Add world-specific hazards and enemies.
+- **(M) A world-specific enemy type** for some worlds.
+- **(M) A boss at the end of each world**, themed to it, so worlds feel like chapters.
+- **(S) A short "warp" moment** between worlds (stretched stars, white-out) as an alternative to the cross-fade.
+- **(S) Tuning:** colors, bloom and music levels per world were set without play-testing.
 
 ---
 
@@ -105,7 +81,6 @@ The usual next layer of depth for a shooter.
 - **Volume sliders** (S): separate sliders for sound effects and music, as part of a settings menu.
 - **Sounds for new features** (S each): pickups, power-ups, bombs, boss warnings, and the level intro banner.
 - **Music that reacts to gameplay** (M): a filter sweep or drum fill when a heavy appears, a breakdown on low health, and a boss theme.
-- **Music per world** (M): see themed worlds.
 
 ## 6. Controls and platforms
 
@@ -150,12 +125,9 @@ Larger changes that each give the game a distinct identity:
 ## Suggested paths
 
 **"Make it a journey"** (themed worlds as the backbone)
-1. Theme data and a second world (desert or frozen sea)
-2. Scripted levels
-3. Level intro banners with world names
-4. Smooth world transitions
-5. A boss at the end of each world
-6. Music per world
+1. Scripted levels
+2. A hazard per world
+3. A boss at the end of each world
 
 **"Make it a real game"**
 1. Power-ups and weapon levels

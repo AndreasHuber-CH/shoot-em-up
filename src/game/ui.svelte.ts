@@ -6,6 +6,7 @@ export const ui = $state({
   score: 0,
   lives: 0,
   level: 1,
+  worldName: '',
 });
 
 /** Player-adjustable graphics settings. */

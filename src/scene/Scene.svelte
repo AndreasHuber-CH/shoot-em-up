@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { T, useTask, useThrelte } from '@threlte/core';
+  import { T, useTask } from '@threlte/core';
   import * as THREE from 'three';
   import { music } from '../audio/music';
   import { sfx } from '../audio/sfx';
   import { COLORS, ENEMIES, WORLD, type EnemyKind } from '../game/config';
+  import { THEMES } from '../game/themes';
   import { settings, ui } from '../game/ui.svelte';
   import {
     ringRadius,
@@ -15,27 +16,26 @@
     type Scorch,
     type World,
   } from '../game/world';
+  import Atmosphere from './Atmosphere.svelte';
   import Bloom from './Bloom.svelte';
   import { setGameContext } from './context';
   import Ground from './Ground.svelte';
   import Instances from './Instances.svelte';
+  import { look } from './look';
   import PlayerShip from './PlayerShip.svelte';
 
   let { world }: { world: World } = $props();
-
-  const { scene } = useThrelte();
-  scene.background = new THREE.Color(COLORS.background);
-  scene.fog = new THREE.Fog(COLORS.background, 32, 70);
 
   // Step the simulation once per frame. Capping dt avoids huge jumps after a tab switch.
   const { task: worldTask } = useTask('world', (dt) => {
     world.update(Math.min(dt, 1 / 30));
     for (const s of world.sounds) sfx.play(s.type, s.x);
-    music.update(world.state, world.level);
+    music.update(world.state, world.level, world.themeIndex);
     ui.state = world.state;
     ui.score = world.score;
     ui.lives = world.lives;
     ui.level = world.level;
+    ui.worldName = THEMES[world.themeIndex].name;
   });
 
   // svelte-ignore state_referenced_locally
@@ -182,12 +182,12 @@
       obj.rotation.x = (Math.random() - 0.5) * 0.25;
       obj.scale.multiplyScalar(1 + k * 0.15);
       if (Math.random() < 0.5) color.setRGB(2.5, 2.5, 2.5);
-      else color.set(ENEMIES[e.kind].color).multiplyScalar(0.35);
+      else color.copy(look.enemies[e.kind]).multiplyScalar(0.35);
     } else if (e.flash > 0) {
       color.setRGB(2.2, 2.2, 2.2);
       obj.scale.multiplyScalar(1.12);
     } else {
-      color.set(ENEMIES[e.kind].color);
+      color.copy(look.enemies[e.kind]);
     }
   }
 
@@ -280,23 +280,7 @@
 <!-- Tilted perspective camera: this is what makes the top-down view "2.5D". -->
 <T.PerspectiveCamera bind:ref={camera} makeDefault fov={48} near={1} far={120} />
 
-<T.HemisphereLight args={['#8fb8ff', '#1a0f2e', 0.9]} />
-<T.DirectionalLight
-  position={[10, 30, 8]}
-  intensity={2.2}
-  castShadow
-  oncreate={(light) => {
-    const cam = light.shadow.camera;
-    cam.left = -30;
-    cam.right = 30;
-    cam.top = 30;
-    cam.bottom = -40;
-    cam.far = 80;
-    cam.updateProjectionMatrix();
-    light.shadow.mapSize.set(2048, 2048);
-    light.shadow.bias = -0.0005;
-  }}
-/>
+<Atmosphere />
 
 {#if settings.bloom}
   <Bloom />

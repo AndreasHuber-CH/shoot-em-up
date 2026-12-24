@@ -9,6 +9,7 @@ import {
 } from './config';
 import type { SoundType } from '../audio/sfx';
 import type { Input } from './input';
+import { THEMES, themeIndexForLevel } from './themes';
 
 export type GameState = 'menu' | 'playing' | 'paused' | 'gameover';
 
@@ -168,6 +169,16 @@ export class World {
 
   get level() {
     return 1 + Math.floor(this.elapsed / WORLD.secondsPerLevel);
+  }
+
+  /** Which themed world we're in (one per level, cycling). The menu shows the first world. */
+  get themeIndex() {
+    return this.state === 'menu' ? 0 : themeIndexForLevel(this.level);
+  }
+
+  /** Enemy color in the current world, used for explosions and sparks. */
+  private enemyColor(kind: EnemyKind) {
+    return THEMES[this.themeIndex].enemies[kind];
   }
 
   /** Grows slowly over time; drives spawn rate and enemy aggression. */
@@ -479,18 +490,18 @@ export class World {
       e.popCd = rand(0.05, 0.09);
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * stats.radius;
-      const color = Math.random() < 0.5 ? 0xffffff : stats.color;
+      const color = Math.random() < 0.5 ? 0xffffff : this.enemyColor(e.kind);
       const px = e.x + Math.cos(a) * r;
       const pz = e.z + Math.sin(a) * r;
       this.explode(px, pz, color, 8, 6);
       this.sound('pop', px);
-      this.ring(px, pz, stats.color, 1.4, 0.22);
+      this.ring(px, pz, this.enemyColor(e.kind), 1.4, 0.22);
       this.addTrauma(0.07);
     }
 
     if (e.dying <= 0) {
       e.dead = true;
-      this.blast(e.x, e.z, stats.color, 2.6, true, HEAVY_BLAST_DAMAGE);
+      this.blast(e.x, e.z, this.enemyColor(e.kind), 2.6, true, HEAVY_BLAST_DAMAGE);
       this.sound('explosionBig', e.x);
       this.ring(e.x, e.z, 0xffffff, 9, 0.6); // second, wider ring
       this.addTrauma(0.45);
@@ -539,7 +550,7 @@ export class World {
         e.popCd = 0;
       } else {
         e.dead = true;
-        this.blast(e.x, e.z, stats.color, e.kind === 'weaver' ? 1.3 : 1);
+        this.blast(e.x, e.z, this.enemyColor(e.kind), e.kind === 'weaver' ? 1.3 : 1);
         this.sound('explosionSmall', e.x);
       }
     }
@@ -571,7 +582,7 @@ export class World {
         if (Math.abs(b.x - e.x) < r && Math.abs(b.z - e.z) < r + 0.4) {
           b.dead = true;
           this.damageEnemy(e, 1);
-          this.sparks(b.x, b.z, ENEMIES[e.kind].color);
+          this.sparks(b.x, b.z, this.enemyColor(e.kind));
           break;
         }
       }
@@ -676,7 +687,7 @@ export class World {
       const d = Math.hypot(e.x - r.x, e.z - r.z) - ENEMIES[e.kind].radius;
       if (d <= reach) {
         r.hits.push(e);
-        this.sparks(e.x, e.z, ENEMIES[e.kind].color);
+        this.sparks(e.x, e.z, this.enemyColor(e.kind));
         this.damageEnemy(e, r.damage);
       }
     }

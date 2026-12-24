@@ -1,7 +1,8 @@
 /**
  * Generated synthwave background music (Web Audio API, no files).
  *
- * A step sequencer plays 16th notes over a 4-bar loop in A minor (Am – F – C – G).
+ * A step sequencer plays 16th notes over a 4-bar loop. Each themed world brings its
+ * own chord progression, tempo offset and instrument waveforms (see themes.ts).
  * Layers (pad, bass, drums, arpeggio, …) come in as the game gets more intense, and
  * the tempo rises a little per level. Changes are applied at the start of a bar so
  * transitions stay on the beat.
@@ -9,6 +10,7 @@
  * Scheduling uses the standard "look-ahead" pattern: a timer wakes up every 25 ms and
  * schedules all notes due in the next 200 ms on the precise AudioContext clock.
  */
+import { THEMES, type Chord } from '../game/themes';
 import type { GameState } from '../game/world';
 import { sfx } from './sfx';
 
@@ -19,32 +21,36 @@ interface Arrangement {
   layers: Layer[];
   /** 0..1, opens the filters on bass/arp for a brighter, more energetic sound. */
   brightness: number;
+  progression: Chord[];
+  padWave: OscillatorType;
+  arpWave: OscillatorType;
 }
 
-/** What plays in which situation. */
-function arrangementFor(state: GameState, level: number): Arrangement {
-  if (state === 'menu') return { bpm: 92, layers: ['pad', 'arp'], brightness: 0 };
-  if (state === 'gameover') return { bpm: 92, layers: ['pad'], brightness: 0 };
+/** What plays in which situation and world. */
+function arrangementFor(state: GameState, level: number, themeIndex: number): Arrangement {
+  const theme = THEMES[themeIndex].music;
+  const base = { progression: theme.progression, padWave: theme.padWave, arpWave: theme.arpWave };
+  if (state === 'menu') return { ...base, bpm: 92, layers: ['pad', 'arp'], brightness: 0 };
+  if (state === 'gameover') return { ...base, bpm: 92, layers: ['pad'], brightness: 0 };
 
+  // Layers build with the level; they stay at full intensity once all are in.
   const intensity = Math.min(level, 5);
   const layers: Layer[] = ['pad', 'bass', 'kick', 'hat'];
   if (intensity >= 2) layers.push('arp');
   if (intensity >= 3) layers.push('snare');
   if (intensity >= 4) layers.push('hat16');
   if (intensity >= 5) layers.push('arpHigh');
-  return { bpm: 100 + (intensity - 1) * 3, layers, brightness: (intensity - 1) / 4 };
+  return {
+    ...base,
+    bpm: 100 + (intensity - 1) * 3 + theme.bpmOffset,
+    layers,
+    brightness: (intensity - 1) / 4,
+  };
 }
 
-/** One chord per bar: bass root and pad voicing, as MIDI note numbers. */
-const PROGRESSION = [
-  { root: 45, pad: [57, 60, 64] }, // Am
-  { root: 41, pad: [57, 60, 65] }, // F  (voiced close to Am)
-  { root: 48, pad: [55, 60, 64] }, // C
-  { root: 43, pad: [55, 59, 62] }, // G
-];
-
 const STEPS_PER_BAR = 16;
-const LOOP_STEPS = STEPS_PER_BAR * PROGRESSION.length;
+const BARS = 4; // every progression has 4 chords
+const LOOP_STEPS = STEPS_PER_BAR * BARS;
 const LOOK_AHEAD = 0.2; // seconds
 const TICK_MS = 25;
 
@@ -77,16 +83,16 @@ class Music {
 
   private step = 0;
   private nextTime = 0;
-  private current: Arrangement = arrangementFor('menu', 1);
+  private current: Arrangement = arrangementFor('menu', 1, 0);
   private pending: Arrangement = this.current;
   private paused = false;
 
   /** Call every frame; cheap when nothing changed. Starts the music once audio is unlocked. */
-  update(state: GameState, level: number) {
+  update(state: GameState, level: number, themeIndex: number) {
     if (!this.started) this.start();
     if (!this.started) return;
 
-    this.pending = arrangementFor(state === 'paused' ? 'playing' : state, level);
+    this.pending = arrangementFor(state === 'paused' ? 'playing' : state, level, themeIndex);
 
     const paused = state === 'paused';
     if (paused !== this.paused) {
@@ -171,7 +177,7 @@ class Music {
     const has = (l: Layer) => a.layers.includes(l);
     const inBar = step % STEPS_PER_BAR;
     const bar = Math.floor(step / STEPS_PER_BAR);
-    const chord = PROGRESSION[bar];
+    const chord = a.progression[bar % a.progression.length];
     const s = this.stepDur;
     const beat = s * 4;
 
@@ -181,7 +187,7 @@ class Music {
     if (has('pad') && inBar === 0) {
       for (const n of chord.pad) {
         const pad: NoteOpts = {
-          wave: 'sawtooth',
+          wave: a.padWave,
           freq: midiToHz(n),
           t,
           dur: s * STEPS_PER_BAR,
@@ -217,7 +223,7 @@ class Music {
       const quiet = a.layers.length <= 2; // softer in the menu
       const n = tones[inBar % tones.length] + 12;
       const opts: NoteOpts = {
-        wave: 'square',
+        wave: a.arpWave,
         freq: midiToHz(n),
         t,
         dur: s * 0.5,

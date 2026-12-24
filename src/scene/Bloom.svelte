@@ -11,17 +11,7 @@
   import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
   import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
   import { onMount } from 'svelte';
-
-  interface Props {
-    /** How strong the glow is. */
-    strength?: number;
-    /** How far the glow spreads (0..1). */
-    radius?: number;
-    /** Brightness above which pixels start to glow. */
-    threshold?: number;
-  }
-
-  let { strength = 0.65, radius = 0.42, threshold = 0.76 }: Props = $props();
+  import { look } from './look';
 
   const { renderer, scene, camera, size, renderStage, autoRender } = useThrelte();
 
@@ -33,12 +23,6 @@
   composer.addPass(renderPass);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
-
-  $effect(() => {
-    bloomPass.strength = strength;
-    bloomPass.radius = radius;
-    bloomPass.threshold = threshold;
-  });
 
   $effect(() => {
     renderPass.camera = $camera;
@@ -58,5 +42,14 @@
     };
   });
 
-  useTask((dt) => composer.render(dt), { stage: renderStage, autoInvalidate: false });
+  useTask(
+    (dt) => {
+      // Each world has its own bloom (strength, spread, threshold); see themes.ts.
+      bloomPass.strength = look.bloomStrength;
+      bloomPass.radius = look.bloomRadius;
+      bloomPass.threshold = look.bloomThreshold;
+      composer.render(dt);
+    },
+    { stage: renderStage, autoInvalidate: false },
+  );
 </script>

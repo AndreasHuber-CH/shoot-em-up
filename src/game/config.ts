@@ -35,14 +35,13 @@ export const ENEMIES: Record<
     radius: number;
     speed: number;
     score: number;
-    color: number;
     /** Seconds of a staged death (flashing, shaking, small blasts) before the final explosion. 0 = instant. */
     deathTime: number;
   }
 > = {
-  drone: { hp: 1, radius: 0.85, speed: 9, score: 100, color: 0xff3d7f, deathTime: 0 },
-  weaver: { hp: 3, radius: 0.95, speed: 5.5, score: 250, color: 0xffa62b, deathTime: 0 },
-  heavy: { hp: 14, radius: 1.9, speed: 2.4, score: 1000, color: 0x5dff8a, deathTime: 0.45 },
+  drone: { hp: 1, radius: 0.85, speed: 9, score: 100, deathTime: 0 },
+  weaver: { hp: 3, radius: 0.95, speed: 5.5, score: 250, deathTime: 0 },
+  heavy: { hp: 14, radius: 1.9, speed: 2.4, score: 1000, deathTime: 0.45 },
 };
 
 export const WORLD = {
@@ -51,8 +50,9 @@ export const WORLD = {
   secondsPerLevel: 30,
 } as const;
 
+// Player and bullet colors stay the same in every world, for readability.
+// World-specific colors (sky, ground, enemies, …) live in themes.ts.
 export const COLORS = {
-  background: 0x07061a,
   player: 0x35e8ff,
   playerBullet: 0xfff27a,
   enemyBullet: 0xff4fd8,

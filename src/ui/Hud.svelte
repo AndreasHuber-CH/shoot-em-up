@@ -23,6 +23,16 @@
     </div>
   {/if}
 
+  {#if ui.state === 'playing' || ui.state === 'paused'}
+    <!-- Re-created on every level change, which restarts its fade in/out animation. -->
+    {#key ui.level}
+      <div class="banner">
+        <div class="banner-level">LEVEL {ui.level}</div>
+        <div class="banner-world">{ui.worldName}</div>
+      </div>
+    {/key}
+  {/if}
+
   {#if ui.state === 'menu'}
     <div class="overlay">
       <h1>SHOOT 'EM UP</h1>
@@ -119,6 +129,53 @@
     margin-top: 24px;
     font-size: 13px;
     opacity: 0.75;
+  }
+
+  .banner {
+    position: absolute;
+    top: 28%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    opacity: 0;
+    animation: banner 3.2s ease-out forwards;
+  }
+
+  .banner-level {
+    font-size: 16px;
+    letter-spacing: 0.4em;
+    opacity: 0.8;
+  }
+
+  .banner-world {
+    margin-top: 6px;
+    font-size: clamp(26px, 6vmin, 44px);
+    font-weight: bold;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #fff27a;
+    text-shadow:
+      0 0 12px #ff4fd8,
+      0 0 28px #ff4fd8;
+  }
+
+  @keyframes banner {
+    0% {
+      opacity: 0;
+      transform: translateY(12px) scale(0.96);
+      letter-spacing: 0.5em;
+    }
+    15% {
+      opacity: 1;
+      transform: none;
+    }
+    75% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
   }
 
   .dev {
