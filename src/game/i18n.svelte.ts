@@ -1,0 +1,119 @@
+/**
+ * English / French / German UI text. `i18n.lang` is reactive, so the HUD re-renders when it changes.
+ * Press L in the game to switch; the choice is remembered in this browser.
+ */
+
+export type Lang = 'en' | 'fr' | 'de';
+export const LANGS: Lang[] = ['en', 'fr', 'de'];
+
+const STORAGE_KEY = 'shmup.lang';
+
+const STRINGS = {
+  en: {
+    score: 'SCORE',
+    level: 'LEVEL',
+    lives: 'LIVES',
+    pressStart: 'Press SPACE to start',
+    move: 'Move',
+    arrows: 'Arrows',
+    shoot: 'Shoot',
+    space: 'SPACE',
+    pause: 'Pause',
+    bloom: 'Bloom',
+    sound: 'Sound',
+    music: 'Music',
+    language: 'Language',
+    devSkip: 'Dev: TAB skips to the next level',
+    paused: 'PAUSED',
+    pressContinue: 'Press P to continue',
+    gameOver: 'GAME OVER',
+    pressRestart: 'Press SPACE to play again',
+    colon: ': ',
+  },
+  fr: {
+    score: 'SCORE',
+    level: 'NIVEAU',
+    lives: 'VIES',
+    pressStart: 'Appuyez sur ESPACE pour jouer',
+    move: 'Déplacer',
+    arrows: 'Flèches',
+    shoot: 'Tirer',
+    space: 'ESPACE',
+    pause: 'Pause',
+    bloom: 'Lueur',
+    sound: 'Son',
+    music: 'Musique',
+    language: 'Langue',
+    devSkip: 'Dev : TAB passe au niveau suivant',
+    paused: 'PAUSE',
+    pressContinue: 'Appuyez sur P pour reprendre',
+    gameOver: 'FIN DE PARTIE',
+    pressRestart: 'Appuyez sur ESPACE pour rejouer',
+    colon: ' : ', // French puts a space before the colon
+  },
+  de: {
+    score: 'PUNKTE',
+    level: 'LEVEL',
+    lives: 'LEBEN',
+    pressStart: 'LEERTASTE drücken zum Starten',
+    move: 'Bewegen',
+    arrows: 'Pfeiltasten',
+    shoot: 'Schießen',
+    space: 'LEERTASTE',
+    pause: 'Pause',
+    bloom: 'Leuchten',
+    sound: 'Ton',
+    music: 'Musik',
+    language: 'Sprache',
+    devSkip: 'Dev: TAB springt zum nächsten Level',
+    paused: 'PAUSE',
+    pressContinue: 'P drücken zum Fortsetzen',
+    gameOver: 'GAME OVER',
+    pressRestart: 'LEERTASTE drücken für ein neues Spiel',
+    colon: ': ',
+  },
+} satisfies Record<Lang, Record<string, string>>;
+
+function initialLang(): Lang {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (LANGS.includes(saved as Lang)) return saved as Lang;
+  } catch {
+    // storage blocked (private mode etc.): fall through to the browser language
+  }
+  const browser = navigator.language.slice(0, 2).toLowerCase();
+  return LANGS.includes(browser as Lang) ? (browser as Lang) : 'en';
+}
+
+export const i18n = $state({ lang: initialLang() });
+
+/** The text table for the current language. Read inside markup/effects to stay reactive. */
+export const t = () => STRINGS[i18n.lang];
+
+export function toggleLang() {
+  i18n.lang = LANGS[(LANGS.indexOf(i18n.lang) + 1) % LANGS.length];
+  try {
+    localStorage.setItem(STORAGE_KEY, i18n.lang);
+  } catch {
+    // not remembered, but still switched for this session
+  }
+}
+
+/**
+ * Labels of the movement keys as printed on this keyboard: the game reads key
+ * positions, so on AZERTY the "WASD" keys are labeled ZQSD. Only Chromium browsers
+ * expose the layout; elsewhere the label stays WASD.
+ */
+export const keys = $state({ move: 'WASD' });
+
+type LayoutNavigator = Navigator & {
+  keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> };
+};
+
+(navigator as LayoutNavigator).keyboard
+  ?.getLayoutMap?.()
+  .then((map) => {
+    const label = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((c) => map.get(c) ?? '').join('');
+    if (label.length === 4) keys.move = label.toUpperCase();
+  })
+  .catch(() => {});

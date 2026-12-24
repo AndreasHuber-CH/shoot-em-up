@@ -1,4 +1,5 @@
 import type { EnemyKind } from './config';
+import type { Lang } from './i18n.svelte';
 
 /**
  * Themed worlds. Each level is played in the next world; after the last one the
@@ -34,7 +35,7 @@ export interface Chord {
 }
 
 export interface Theme {
-  name: string;
+  name: Record<Lang, string>;
   background: number;
   fog: { color: number; near: number; far: number };
   ground: { color: number; grid: number; gridOpacity: number };
@@ -61,7 +62,7 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   {
-    name: 'Neon City',
+    name: { en: 'Neon City', fr: 'Ville Néon', de: 'Neonstadt' },
     background: 0x07061a,
     fog: { color: 0x07061a, near: 32, far: 70 },
     ground: { color: 0x0d0b26, grid: 0x2a1d6e, gridOpacity: 1 },
@@ -93,7 +94,7 @@ export const THEMES: Theme[] = [
     },
   },
   {
-    name: 'Desert Canyon',
+    name: { en: 'Desert Canyon', fr: 'Canyon du désert', de: 'Wüstencanyon' },
     background: 0x2a1a14,
     fog: { color: 0x6b4430, near: 24, far: 64 },
     ground: { color: 0x8a5a36, grid: 0x000000, gridOpacity: 0 },
@@ -130,7 +131,7 @@ export const THEMES: Theme[] = [
     },
   },
   {
-    name: 'Frozen Sea',
+    name: { en: 'Frozen Sea', fr: 'Mer gelée', de: 'Eismeer' },
     background: 0x0a1a2a,
     fog: { color: 0x8fb4cc, near: 28, far: 70 },
     ground: { color: 0x0e2a40, grid: 0x000000, gridOpacity: 0 },
@@ -167,7 +168,7 @@ export const THEMES: Theme[] = [
     },
   },
   {
-    name: 'Orbital Station',
+    name: { en: 'Orbital Station', fr: 'Station orbitale', de: 'Orbitalstation' },
     background: 0x000005,
     fog: { color: 0x000005, near: 40, far: 80 },
     ground: { color: 0x1a1d24, grid: 0x4a6080, gridOpacity: 0.8 },
@@ -206,7 +207,7 @@ export const THEMES: Theme[] = [
     },
   },
   {
-    name: 'Volcano',
+    name: { en: 'Volcano', fr: 'Volcan', de: 'Vulkan' },
     background: 0x140604,
     fog: { color: 0x2a0c06, near: 25, far: 60 },
     ground: { color: 0x1a1210, grid: 0x000000, gridOpacity: 0 },
@@ -253,7 +254,7 @@ export const THEMES: Theme[] = [
     },
   },
   {
-    name: 'Alien Jungle',
+    name: { en: 'Alien Jungle', fr: 'Jungle extraterrestre', de: 'Alien-Dschungel' },
     background: 0x0a0418,
     fog: { color: 0x1a0a30, near: 28, far: 65 },
     ground: { color: 0x120a20, grid: 0x000000, gridOpacity: 0 },

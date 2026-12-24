@@ -1,23 +1,40 @@
 <script lang="ts">
+  import { i18n, keys, t } from '../game/i18n.svelte';
+  import { THEMES } from '../game/themes';
   import { ui } from '../game/ui.svelte';
   import { SKIP_LEVEL_ENABLED } from '../game/world';
 
   const fmt = (n: number) => n.toString().padStart(7, '0');
+
+  const T = $derived(t());
+  /** "Move: WASD" with the colon spacing of the current language. */
+  const kv = (label: string, key: string) => `${label}${T.colon}${key}`;
+  const help = $derived(
+    [
+      kv(T.move, `${keys.move} / ${T.arrows}`),
+      kv(T.shoot, T.space),
+      kv(T.pause, 'P'),
+      kv(T.bloom, 'B'),
+      kv(T.sound, 'M'),
+      kv(T.music, 'N'),
+      kv(T.language, 'L'),
+    ].join('  ·  '),
+  );
 </script>
 
 <div class="hud">
   {#if ui.state === 'playing' || ui.state === 'paused'}
     <div class="top">
       <div>
-        <div class="label">SCORE</div>
+        <div class="label">{T.score}</div>
         <div class="value">{fmt(ui.score)}</div>
       </div>
       <div class="center">
-        <div class="label">LEVEL</div>
+        <div class="label">{T.level}</div>
         <div class="value">{ui.level}</div>
       </div>
       <div class="right">
-        <div class="label">LIVES</div>
+        <div class="label">{T.lives}</div>
         <div class="value lives">{'▲'.repeat(Math.max(0, ui.lives))}</div>
       </div>
     </div>
@@ -27,8 +44,8 @@
     <!-- Re-created on every level change, which restarts its fade in/out animation. -->
     {#key ui.level}
       <div class="banner">
-        <div class="banner-level">LEVEL {ui.level}</div>
-        <div class="banner-world">{ui.worldName}</div>
+        <div class="banner-level">{T.level} {ui.level}</div>
+        <div class="banner-world">{THEMES[ui.themeIndex].name[i18n.lang]}</div>
       </div>
     {/key}
   {/if}
@@ -36,22 +53,22 @@
   {#if ui.state === 'menu'}
     <div class="overlay">
       <h1>SHOOT 'EM UP</h1>
-      <p class="blink">Press SPACE to start</p>
-      <p class="help">Move: WASD / Arrows &nbsp;·&nbsp; Shoot: SPACE &nbsp;·&nbsp; Pause: P &nbsp;·&nbsp; Bloom: B &nbsp;·&nbsp; Sound: M &nbsp;·&nbsp; Music: N</p>
+      <p class="blink">{T.pressStart}</p>
+      <p class="help">{help}</p>
       {#if SKIP_LEVEL_ENABLED}
-        <p class="help dev">Dev: TAB skips to the next level</p>
+        <p class="help dev">{T.devSkip}</p>
       {/if}
     </div>
   {:else if ui.state === 'paused'}
     <div class="overlay">
-      <h2>PAUSED</h2>
-      <p>Press P to continue</p>
+      <h2>{T.paused}</h2>
+      <p>{T.pressContinue}</p>
     </div>
   {:else if ui.state === 'gameover'}
     <div class="overlay">
-      <h2>GAME OVER</h2>
+      <h2>{T.gameOver}</h2>
       <p class="score">{fmt(ui.score)}</p>
-      <p class="blink">Press SPACE to play again</p>
+      <p class="blink">{T.pressRestart}</p>
     </div>
   {/if}
 </div>
@@ -126,6 +143,8 @@
   }
 
   .help {
+    max-width: 85%;
+    white-space: pre-wrap; /* keeps the double spaces around the separators */
     margin-top: 24px;
     font-size: 13px;
     opacity: 0.75;

@@ -4,7 +4,6 @@
   import { music } from '../audio/music';
   import { sfx } from '../audio/sfx';
   import { COLORS, ENEMIES, WORLD, type EnemyKind } from '../game/config';
-  import { THEMES } from '../game/themes';
   import { settings, ui } from '../game/ui.svelte';
   import {
     ringRadius,
@@ -35,7 +34,7 @@
     ui.score = world.score;
     ui.lives = world.lives;
     ui.level = world.level;
-    ui.worldName = THEMES[world.themeIndex].name;
+    ui.themeIndex = world.themeIndex;
   });
 
   // svelte-ignore state_referenced_locally

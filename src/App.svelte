@@ -4,6 +4,7 @@
   import { music } from './audio/music';
   import { sfx } from './audio/sfx';
   import { Input } from './game/input';
+  import { i18n, toggleLang } from './game/i18n.svelte';
   import { settings } from './game/ui.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
@@ -17,10 +18,18 @@
   function onKeyDown(e: KeyboardEvent) {
     sfx.unlock(); // audio may only start after a user gesture
     if (e.repeat) return;
-    if (e.code === 'KeyB') settings.bloom = !settings.bloom;
-    if (e.code === 'KeyM') settings.sound = !settings.sound;
-    if (e.code === 'KeyN') settings.music = !settings.music;
+    // Toggles go by the letter printed on the key (e.key), so they match the help text
+    // on any layout: on AZERTY, M sits where QWERTY has the comma.
+    const key = e.key.toLowerCase();
+    if (key === 'b') settings.bloom = !settings.bloom;
+    if (key === 'm') settings.sound = !settings.sound;
+    if (key === 'n') settings.music = !settings.music;
+    if (key === 'l') toggleLang();
   }
+
+  $effect(() => {
+    document.documentElement.lang = i18n.lang;
+  });
 
   $effect(() => {
     sfx.muted = !settings.sound;
