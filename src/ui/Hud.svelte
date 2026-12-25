@@ -60,8 +60,9 @@
   });
 
   /** Dialog on top of the menu. */
-  let dialog = $state<{ kind: 'player'; player?: Player } | { kind: 'scores' } | null>(null);
+  let dialog = $state<{ kind: 'player'; player?: Player } | { kind: 'scores' } | { kind: 'settings' } | null>(null);
   const closeDialog = () => (dialog = null);
+  const openSettings = () => (dialog = { kind: 'settings' });
   const editPlayer = (player?: Player) => (dialog = { kind: 'player', player });
   $effect(() => {
     world.dialogOpen = dialog !== null;
@@ -81,6 +82,7 @@
     } else if (ui.state === 'menu' && ui.menuReady && !dialog) {
       if (e.code === 'ArrowLeft') switchPlayer(-1);
       if (e.code === 'ArrowRight') switchPlayer(1);
+      if (e.code === 'Escape' && !e.repeat) openSettings();
     } else if (ui.state === 'paused' && !ui.settingsOpen) {
       if (e.key.toLowerCase() === 'q') confirmEnd = true;
       else if (confirmEnd && e.code === 'Enter') {
@@ -164,7 +166,9 @@
     {/key}
   {/if}
 
-  {#if ui.state === 'menu'}
+  {#if dialog?.kind === 'settings'}
+    <Settings {input} onclose={closeDialog} />
+  {:else if ui.state === 'menu'}
     <!-- Inert at first, so a double tap on the button that led here doesn't press anything. -->
     <div class="overlay" inert={!ui.menuReady}>
       <h1>SHOOT 'EM UP</h1>
@@ -177,14 +181,17 @@
       {#if !ui.touch}
         <p class="sub">{T.pressStart}</p>
       {/if}
-      <button class="scores-btn" onpointerdown={press(() => (dialog = { kind: 'scores' }))}>🏆 {T.leaderboard}</button>
+      <button class="menu-btn" onpointerdown={press(() => (dialog = { kind: 'scores' }))}>🏆 {T.leaderboard}</button>
+      <button class="menu-btn" onpointerdown={press(openSettings)}>
+        ⚙ {T.openSettingsBtn}{ui.touch ? '' : ' (ESC)'}
+      </button>
       <p class="help">{ui.touch ? T.touchHelp : help}</p>
       {#if SKIP_ENABLED && !ui.touch}
         <p class="help dev">{T.devSkip}</p>
       {/if}
     </div>
   {:else if ui.state === 'paused' && ui.settingsOpen}
-    <Settings {world} {input} />
+    <Settings {input} onclose={() => (world.settingsOpen = false)} />
   {:else if ui.state === 'paused' && confirmEnd}
     <div class="overlay">
       <h2 class="question">{T.confirmEnd}</h2>
@@ -552,7 +559,7 @@
     margin-top: 20px;
   }
 
-  .scores-btn {
+  .menu-btn {
     margin-top: 10px;
     padding: 8px 16px;
     font-size: 15px;

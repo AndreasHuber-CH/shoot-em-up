@@ -1,5 +1,5 @@
 <!--
-  Settings menu on top of the pause screen (opened with ENTER). Keyboard only:
+  Settings menu, opened from the start screen (ESC) or the pause screen (ENTER). Keyboard:
   up/down picks a row, left/right changes it, ENTER/SPACE toggles, ESC goes back.
   The letter shortcuts (B, M, N, L) keep working everywhere and are shown per row.
 -->
@@ -8,13 +8,12 @@
   import { t, toggleLang } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
   import { settings, ui, VOLUME_STEPS } from '../game/ui.svelte';
-  import type { World } from '../game/world';
 
   interface Props {
-    world: World;
     input: Input;
+    onclose: () => void;
   }
-  const { world, input }: Props = $props();
+  const { input, onclose }: Props = $props();
 
   type VolumeKey = 'masterVolume' | 'sfxVolume' | 'musicVolume';
   type ToggleKey = 'sound' | 'music' | 'bloom';
@@ -44,10 +43,6 @@
     return T.back;
   }
 
-  function close() {
-    world.settingsOpen = false;
-  }
-
   /** dir: -1 = left, 1 = right, 0 = activate (ENTER/SPACE). */
   function change(row: Row, dir: number) {
     if (row.kind === 'volume') {
@@ -55,14 +50,14 @@
       const v = Math.max(0, Math.min(VOLUME_STEPS, settings[row.key] + step));
       if (v === settings[row.key]) return;
       settings[row.key] = v;
-      // Short preview so the new effects level can be heard while paused.
+      // Short preview so the new effects level can be heard right away.
       if (row.key !== 'musicVolume') setTimeout(() => sfx.play('pause'));
     } else if (row.kind === 'toggle') {
       settings[row.key] = !settings[row.key];
     } else if (row.kind === 'lang') {
       toggleLang();
     } else if (dir === 0) {
-      close();
+      onclose();
     }
   }
 
@@ -77,8 +72,8 @@
     KeyD: () => KEYS.ArrowRight(),
     Enter: () => change(ROWS[selected], 0),
     Space: () => KEYS.Enter(),
-    Escape: close,
-    Backspace: close,
+    Escape: () => onclose(),
+    Backspace: () => onclose(),
   };
 
   function onKeyDown(e: KeyboardEvent) {
@@ -138,7 +133,7 @@
     {/each}
   </ul>
   {#if !ui.touch}
-    <p class="nav">{T.menuNav}</p>
+    <p class="nav">{T.menuNav}{ui.state === 'paused' ? `  ·  ${T.menuNavResume}` : ''}</p>
   {/if}
 </div>
 

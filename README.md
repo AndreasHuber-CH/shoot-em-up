@@ -26,7 +26,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 | Shoot | Space | Automatic while touching |
 | Choose the player (start screen) | Left / right arrow | Tap an avatar |
 | Pause | P or Esc | ❚❚ button |
-| Settings | Enter (while paused) | Settings button (while paused) |
+| Settings | Esc (start screen) or Enter (while paused) | Settings button (start screen or while paused) |
 | End the round (the score counts) | Q (while paused) | End round button (while paused) |
 | Bloom on/off | B | Settings menu |
 | Sound on/off | M | Settings menu |
