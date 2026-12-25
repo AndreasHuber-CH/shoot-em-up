@@ -293,6 +293,7 @@
     text-align: center;
     opacity: 0;
     animation: banner 3.2s ease-out forwards;
+    will-change: transform, opacity;
   }
 
   .banner-level {
@@ -313,11 +314,12 @@
       0 0 28px #ff4fd8;
   }
 
+  /* Only transform and opacity: anything else (e.g. letter-spacing) redraws the text and its
+     blurred glow every frame, which makes phones stutter. */
   @keyframes banner {
     0% {
       opacity: 0;
-      transform: translateY(12px) scale(0.96);
-      letter-spacing: 0.5em;
+      transform: translateY(12px) scale(1.2, 0.96);
     }
     15% {
       opacity: 1;
