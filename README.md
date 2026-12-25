@@ -12,6 +12,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 - Bloom glow, muzzle flashes, bullet and engine trails, screen shake, debris and scorch marks.
 - Synthesized sound effects and a generated synthwave soundtrack that changes with each world.
 - Several players can share a device, each with a name and an avatar, and compete on a top-10 leaderboard, where everyone keeps at least their best score. It is stored in the browser only. Scores from before a change to the gameplay are grayed out and rank below newer ones.
+- Leaving the page pauses the round and saves it in the browser, so it can go on later, even after a reload.
 - English, French and German.
 - A settings menu with volume controls; settings are remembered in the browser.
 

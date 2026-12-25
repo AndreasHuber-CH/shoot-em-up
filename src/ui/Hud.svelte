@@ -117,17 +117,18 @@
     {/key}
   {/if}
 
-  {#if ui.state === 'playing' && ui.pickupCount > 0}
+  <!-- These messages stay in place (hidden) while paused, or they would play again afterwards. -->
+  {#if (ui.state === 'playing' || ui.state === 'paused') && ui.pickupCount > 0}
     <!-- Re-created on every pickup, which restarts its animation. -->
     {#key ui.pickupCount}
-      <div class="pickup" style:--glow={css(POWERUP_COLORS[ui.lastPickup])}>{T.pickup[ui.lastPickup]}</div>
+      <div class={{ pickup: true, hidden: ui.state === 'paused' }} style:--glow={css(POWERUP_COLORS[ui.lastPickup])}>{T.pickup[ui.lastPickup]}</div>
     {/key}
   {/if}
 
-  {#if ui.state === 'playing' && ui.livesLost > 0}
+  {#if (ui.state === 'playing' || ui.state === 'paused') && ui.livesLost > 0}
     <!-- Re-created on every lost life, which restarts its animations. -->
     {#key ui.livesLost}
-      <div class="life-lost" style:color={css(COLORS.lifeLost)}>
+      <div class={{ 'life-lost': true, hidden: ui.state === 'paused' }} style:color={css(COLORS.lifeLost)}>
         <div class="danger"></div>
         <div class="life-lost-text">
           <div>{T.lifeLost}</div>
@@ -557,7 +558,7 @@
     will-change: transform, opacity;
   }
 
-  .banner.hidden {
+  .hidden {
     visibility: hidden;
   }
 

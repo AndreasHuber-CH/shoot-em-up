@@ -6,6 +6,7 @@
   import { Input } from './game/input';
   import { i18n, toggleLang } from './game/i18n.svelte';
   import { recordScore } from './game/players.svelte';
+  import { clearSavedRound, pauseAndSave, restoreRound } from './game/save';
   import { saveSettings, settings, ui, volumeGain } from './game/ui.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
@@ -17,6 +18,7 @@
 
   const input = new Input();
   const world = new World(input);
+  restoreRound(world);
 
   onDestroy(() => input.dispose());
 
@@ -25,10 +27,9 @@
     if (e.type === 'pointerdown') ui.touch = e.pointerType !== 'mouse';
   }
 
-  // Pause when the tab is hidden or the phone is locked (if a game is running).
-  function onVisibility() {
-    if (document.hidden && ui.state === 'playing') input.press('KeyP');
-  }
+  // Leaving the game (another tab or app, a locked phone, a reload) pauses and saves the round.
+  const onLeave = () => pauseAndSave(world);
+  const onVisibility = () => document.hidden && onLeave();
 
   function onKeyDown(e: KeyboardEvent) {
     sfx.unlock(); // audio may only start after a user gesture
@@ -47,6 +48,12 @@
     document.documentElement.lang = i18n.lang;
   });
 
+  // Only a paused round is kept: once it goes on or ends, the saved one is out of date.
+  $effect(() => {
+    if (ui.state === 'paused') pauseAndSave(world);
+    else if (ui.state !== 'menu') clearSavedRound();
+  });
+
   $effect(() => {
     if (ui.state === 'gameover') untrack(() => recordScore(ui.score, ui.level));
   });
@@ -61,7 +68,13 @@
   });
 </script>
 
-<svelte:window onkeydown={onKeyDown} onpointerdown={onPointer} onpointerup={onPointer} />
+<svelte:window
+  onkeydown={onKeyDown}
+  onpointerdown={onPointer}
+  onpointerup={onPointer}
+  onblur={onLeave}
+  onpagehide={onLeave}
+/>
 <svelte:document onvisibilitychange={onVisibility} />
 
 <main>
