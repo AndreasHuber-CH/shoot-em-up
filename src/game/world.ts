@@ -49,8 +49,11 @@ export interface Player {
 const DRAG_SCALE = 24;
 /** Fastest the ship follows a finger, as a multiple of keyboard speed. */
 const DRAG_MAX_SPEED = 2.5;
-/** A tap only restarts after this long on the game over screen, so a panicked tap at death doesn't skip it. */
-const TAP_RESTART_DELAY = 1.2;
+/**
+ * Seconds before the menu and the game over screen react, so a press that was still meant for
+ * the screen before doesn't skip them.
+ */
+const MENU_DELAY = { menu: 0.5, gameover: 1.5 };
 
 export interface Enemy {
   kind: EnemyKind;
@@ -176,7 +179,7 @@ export class World {
   state: GameState = 'menu';
   /** Settings menu shown on top of the pause screen. Its own keys are handled by the HUD. */
   settingsOpen = false;
-  /** A dialog of the HUD is open on the menu or game over screen, so keys must not start a game. */
+  /** A dialog of the HUD is open on the menu, so keys must not start a game. */
   dialogOpen = false;
   /** Seconds since `state` last changed. */
   private stateAge = 0;
@@ -227,9 +230,9 @@ export class World {
     return 1 + Math.floor(this.elapsed / WORLD.secondsPerLevel);
   }
 
-  /** Whether taps count yet on the menu or game over screen; see TAP_RESTART_DELAY. */
-  get tapReady() {
-    return this.state === 'menu' || this.stateAge > TAP_RESTART_DELAY;
+  /** Whether the menu or game over screen reacts yet; see MENU_DELAY. */
+  get menuReady() {
+    return (this.state === 'menu' || this.state === 'gameover') && this.stateAge > MENU_DELAY[this.state];
   }
 
   /** Which themed world we're in (one per level, cycling). The menu shows the first world. */
@@ -278,6 +281,13 @@ export class World {
     this.sound('start');
   }
 
+  /** Give up a paused round. The score so far counts. */
+  endRound() {
+    if (this.state !== 'paused') return;
+    this.state = 'gameover';
+    this.enemyBullets.length = 0;
+  }
+
   private sound(type: SoundType, x = 0) {
     this.sounds.push({ type, x });
   }
@@ -310,9 +320,12 @@ export class World {
     }
     this.stateAge += dt;
 
-    if (this.state === 'menu' || this.state === 'gameover') {
-      const start = input.wasPressed('Space', 'Enter') || (this.tapReady && input.wasPressed('Tap'));
-      if (start && !this.dialogOpen) this.start();
+    if (this.state === 'menu') {
+      if (this.menuReady && !this.dialogOpen && input.wasPressed('Space', 'Enter')) this.start();
+    } else if (this.state === 'gameover') {
+      // Back to the menu, never straight into a new round: the next player may take over there.
+      // Not with Space, which may still be held or hammered for shooting.
+      if (this.menuReady && input.wasPressed('Enter')) this.state = 'menu';
     } else if (input.wasPressed('KeyP') || (!this.settingsOpen && input.wasPressed('Escape'))) {
       this.state = this.state === 'paused' ? 'playing' : 'paused';
       this.settingsOpen = false;

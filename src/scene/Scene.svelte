@@ -38,7 +38,7 @@
     ui.level = world.level;
     ui.themeIndex = world.themeIndex;
     ui.settingsOpen = world.settingsOpen;
-    ui.tapReady = world.tapReady;
+    ui.menuReady = world.menuReady;
     ui.weapon = world.player.weapon;
     ui.lastPickup = world.lastPickup;
     ui.pickupCount = world.pickupCount;

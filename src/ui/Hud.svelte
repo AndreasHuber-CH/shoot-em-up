@@ -5,7 +5,7 @@
   import { THEMES } from '../game/themes';
   import { ui } from '../game/ui.svelte';
   import { SKIP_LEVEL_ENABLED, type World } from '../game/world';
-  import type { Player } from '../game/players.svelte';
+  import { currentPlayer, leaderboard, type Player } from '../game/players.svelte';
   import Leaderboard from './Leaderboard.svelte';
   import PlayerForm from './PlayerForm.svelte';
   import PlayerPicker from './PlayerPicker.svelte';
@@ -40,7 +40,24 @@
   /** On-screen buttons that act like their key. */
   const tapKey = (code: string) => press(() => input.press(code));
 
-  /** Dialog on top of the menu or game over screen. */
+  /**
+   * For buttons that start or end something: these act on a full click (press and release on the
+   * button), so a swipe across the screen can't trigger them. This keeps them from taking the
+   * keyboard focus, where ENTER or SPACE would click them again.
+   */
+  const noFocus = (e: PointerEvent) => e.preventDefault();
+
+  const player = $derived(currentPlayer());
+  /** Points missing to the player's best score; negative after a new record. */
+  const missing = $derived(leaderboard.previousBest - ui.score);
+
+  /** The pause screen asks whether to really end the round. */
+  let confirmEnd = $state(false);
+  $effect(() => {
+    if (ui.state !== 'paused') confirmEnd = false;
+  });
+
+  /** Dialog on top of the menu. */
   let dialog = $state<{ kind: 'player'; player?: Player } | { kind: 'scores' } | null>(null);
   const closeDialog = () => (dialog = null);
   const editPlayer = (player?: Player) => (dialog = { kind: 'player', player });
@@ -52,6 +69,12 @@
     if (dialog?.kind === 'scores' && ['Escape', 'Enter', 'Space'].includes(e.code)) {
       input.consume(e.code); // so it doesn't also start the game
       closeDialog();
+    } else if (ui.state === 'paused' && !ui.settingsOpen) {
+      if (e.key.toLowerCase() === 'q') confirmEnd = true;
+      else if (confirmEnd && e.code === 'Enter') {
+        input.consume(e.code); // so it doesn't also open the settings
+        world.endRound();
+      }
     }
   }
 </script>
@@ -87,7 +110,7 @@
   {#if ui.state === 'playing' || ui.state === 'paused'}
     <!-- Re-created on every level change, which restarts its fade in/out animation. -->
     {#key ui.level}
-      <div class="banner">
+      <div class={{ banner: true, hidden: ui.state === 'paused' }}>
         <div class="banner-level">{T.level} {ui.level}</div>
         <div class="banner-world">{THEMES[ui.themeIndex].name[i18n.lang]}</div>
       </div>
@@ -115,10 +138,18 @@
   {/if}
 
   {#if ui.state === 'menu'}
-    <div class="overlay">
+    <!-- Inert at first, so a double tap on the button that led here doesn't press anything. -->
+    <div class="overlay" inert={!ui.menuReady}>
       <h1>SHOOT 'EM UP</h1>
+      <p class="who">{T.whoPlays}</p>
       <PlayerPicker onedit={editPlayer} />
-      <p class="blink">{ui.touch ? T.tapStart : T.pressStart}</p>
+      <button class="btn play" onpointerdown={noFocus} onclick={() => input.press('Enter')}>
+        <span class="play-label">▶ {T.play}</span>
+        <span class="play-name">{player.avatar} {player.name}</span>
+      </button>
+      {#if !ui.touch}
+        <p class="sub">{T.pressStart}</p>
+      {/if}
       <button class="scores-btn" onpointerdown={press(() => (dialog = { kind: 'scores' }))}>🏆 {T.leaderboard}</button>
       <p class="help">{ui.touch ? T.touchHelp : help}</p>
       {#if SKIP_LEVEL_ENABLED && !ui.touch}
@@ -127,6 +158,17 @@
     </div>
   {:else if ui.state === 'paused' && ui.settingsOpen}
     <Settings {world} {input} />
+  {:else if ui.state === 'paused' && confirmEnd}
+    <div class="overlay">
+      <h2 class="question">{T.confirmEnd}</h2>
+      <p>{T.scoreCounts}</p>
+      <button class="btn danger-btn" onpointerdown={noFocus} onclick={() => world.endRound()}>
+        {T.endRound}{ui.touch ? '' : ' (ENTER)'}
+      </button>
+      <button class="btn" onpointerdown={noFocus} onclick={() => input.press('KeyP')}>
+        {T.keepPlaying}{ui.touch ? '' : ' (ESC)'}
+      </button>
+    </div>
   {:else if ui.state === 'paused'}
     <div class="overlay">
       <h2>{T.paused}</h2>
@@ -137,14 +179,31 @@
         <p>{T.pressContinue}</p>
         <p class="sub">{T.openSettings}</p>
       {/if}
+      <button class="btn danger-btn" onpointerdown={noFocus} onclick={() => (confirmEnd = true)}>
+        {ui.touch ? '' : `Q${T.colon}`}{T.endRound}
+      </button>
     </div>
   {:else if ui.state === 'gameover'}
     <div class="overlay">
       <h2>{T.gameOver}</h2>
+      <p class="result-name">{player.avatar} {player.name}</p>
       <p class="result">{T.level} {ui.level} · <span class="score">{fmt(ui.score)}</span></p>
+      {#if missing < 0}
+        <p class="best new">⭐ {T.newBest} ⭐</p>
+      {:else if leaderboard.previousBest > 0}
+        <p class="best">
+          {kv(T.personalBest, String(leaderboard.previousBest))}{missing > 0
+            ? ` · ${T.toGo.replace('{n}', String(missing))}`
+            : ''}
+        </p>
+      {/if}
       <Leaderboard />
-      <PlayerPicker onedit={editPlayer} disabled={!ui.tapReady} />
-      <p class="blink">{ui.touch ? T.tapRestart : T.pressRestart}</p>
+      <button class="btn next" disabled={!ui.menuReady} onpointerdown={noFocus} onclick={() => input.press('Enter')}>
+        {T.next}
+      </button>
+      {#if !ui.touch}
+        <p class="sub">{T.pressNext}</p>
+      {/if}
     </div>
   {/if}
 
@@ -361,6 +420,50 @@
     background: rgba(53, 232, 255, 0.3);
   }
 
+  .btn:disabled {
+    opacity: 0.3;
+  }
+
+  .danger-btn {
+    background: rgba(255, 31, 61, 0.14);
+    border-color: rgba(255, 31, 61, 0.7);
+  }
+
+  .question {
+    font-size: clamp(24px, 6vmin, 44px);
+  }
+
+  .who {
+    margin: 0 0 4px;
+    font-size: 16px;
+    opacity: 0.8;
+  }
+
+  .play {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    max-width: 88%;
+    background: rgba(255, 242, 122, 0.16);
+    border: 2px solid #fff27a;
+    border-radius: 10px;
+  }
+
+  .play-label {
+    font-size: 24px;
+    font-weight: bold;
+    color: #fff27a;
+  }
+
+  .play-name {
+    font-size: 16px;
+  }
+
+  .next {
+    margin-top: 16px;
+  }
+
   .pause-btn {
     position: absolute;
     top: 64px;
@@ -378,8 +481,38 @@
     opacity: 0.75;
   }
 
+  .result-name {
+    margin: 0;
+  }
+
   .result {
+    margin: 0 0 4px;
+  }
+
+  .best {
     margin: 0 0 10px;
+    font-size: 13px;
+  }
+
+  .best.new {
+    font-size: 18px;
+    font-weight: bold;
+    color: #fff27a;
+    animation: new-best 0.6s ease-out;
+  }
+
+  @keyframes new-best {
+    0% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.2);
+    }
+    100% {
+      transform: none;
+    }
   }
 
   .scores {
@@ -424,6 +557,10 @@
     will-change: transform, opacity;
   }
 
+  .banner.hidden {
+    visibility: hidden;
+  }
+
   .banner-level {
     font-size: 16px;
     letter-spacing: 0.4em;
@@ -465,15 +602,5 @@
   .dev {
     margin-top: 4px;
     color: #fff27a;
-  }
-
-  .blink {
-    animation: blink 1.1s steps(2, start) infinite;
-  }
-
-  @keyframes blink {
-    to {
-      visibility: hidden;
-    }
   }
 </style>

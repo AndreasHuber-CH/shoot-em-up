@@ -87,16 +87,25 @@ export const leaderboard = $state({
   entries: rank(loadScores()),
   /** The entry of the game that just ended, if it made it onto the board. */
   latestId: null as string | null,
+  /** The player's best score before the game that just ended, 0 if there was none in this version. */
+  previousBest: 0,
 });
 
 /**
- * Scores from older versions of the game come after all current ones, so they drop off the
- * board as new scores come in.
+ * Best first, cut to the size of the board. Every player keeps at least their best score, so
+ * nobody is pushed off by stronger players; the other rows go to the next best scores. Scores
+ * from older versions of the game come after all current ones, so they drop off over time.
  */
 function rank(entries: ScoreEntry[]) {
-  return [...entries]
-    .sort((a, b) => Number(isCurrent(b)) - Number(isCurrent(a)) || b.score - a.score)
-    .slice(0, LEADERBOARD_SIZE);
+  const sorted = [...entries].sort((a, b) => Number(isCurrent(b)) - Number(isCurrent(a)) || b.score - a.score);
+  // There are fewer players than rows (MAX_PLAYERS < LEADERBOARD_SIZE), so these always fit.
+  const keep = new Set<ScoreEntry>();
+  for (const p of players.list) {
+    const best = sorted.find((e) => e.playerId === p.id);
+    if (best) keep.add(best);
+  }
+  for (const e of sorted) if (keep.size < LEADERBOARD_SIZE) keep.add(e);
+  return sorted.filter((e) => keep.has(e));
 }
 
 /** Made with the version of the game that's running now. */
@@ -136,9 +145,14 @@ export function removePlayer(id: string) {
 
 /** Call once when a game ends. */
 export function recordScore(score: number, level: number) {
-  leaderboard.latestId = null;
-  if (score <= 0) return;
   const { id: playerId, name, avatar } = currentPlayer();
+  leaderboard.latestId = null;
+  // rank() keeps every player's best score on the board, so it can be looked up there.
+  leaderboard.previousBest = Math.max(
+    0,
+    ...leaderboard.entries.filter((e) => e.playerId === playerId && isCurrent(e)).map((e) => e.score),
+  );
+  if (score <= 0) return;
   const entry = { id: newId(), playerId, name, avatar, score, level, rules: RULES_ID, date: Date.now() };
   leaderboard.entries = rank([...leaderboard.entries, entry]);
   if (leaderboard.entries.some((e) => e.id === entry.id)) leaderboard.latestId = entry.id;

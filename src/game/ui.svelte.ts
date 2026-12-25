@@ -16,7 +16,7 @@ export const ui = $state({
   /** Lives lost this game; a change means "show the life lost message". */
   livesLost: 0,
   settingsOpen: false,
-  tapReady: true,
+  menuReady: false,
   /** Show touch controls and texts. Starts from the device type, then follows the last input used. */
   touch: typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches,
 });

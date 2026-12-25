@@ -20,7 +20,6 @@ const stageWidth = () => Math.min(window.innerWidth, (window.innerHeight * 3) / 
  *
  * Touch uses relative dragging: one finger anywhere on the screen (also below the play
  * area) moves the ship by the same amount the finger moves, and fires while it's down.
- * A touch also counts as a 'Tap' press, used to start the game.
  */
 export class Input {
   private down = new Set<string>();
@@ -119,7 +118,6 @@ export class Input {
 
   private onPointerDown = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') return; // mouse clicks are for buttons only
-    this.pressed.add('Tap');
     if (this.touchId !== null) return; // a second finger doesn't take over
     this.touchId = e.pointerId;
     this.lastX = e.clientX;

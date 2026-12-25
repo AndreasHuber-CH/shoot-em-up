@@ -7,16 +7,14 @@
   interface Props {
     /** Open the form for this player, or for a new one. */
     onedit: (player?: Player) => void;
-    /** Ignore taps, e.g. right after a game when the finger may still be steering. */
-    disabled?: boolean;
   }
-  const { onedit, disabled = false }: Props = $props();
+  const { onedit }: Props = $props();
 
   const T = $derived(t());
   const current = $derived(currentPlayer());
 </script>
 
-<div class={{ picker: true, disabled }}>
+<div class="picker">
   <div class="row">
     {#each players.list as p (p.id)}
       <button
@@ -57,10 +55,6 @@
     letter-spacing: inherit;
     cursor: pointer;
     touch-action: none;
-  }
-
-  .disabled button {
-    pointer-events: none;
   }
 
   .avatar {
