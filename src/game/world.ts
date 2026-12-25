@@ -1,9 +1,12 @@
 import {
   BOSS,
   COLORS,
+  COMBO,
   DIFFICULTY_PER_LEVEL,
   ENEMY_BULLET,
   FIELD,
+  LIFE_BONUS,
+  MODES,
   PLAYER,
   POWERUP,
   POWERUP_COLORS,
@@ -12,6 +15,7 @@ import {
   WEAPON_DROP_AFTER,
   WEAPON_LEVELS,
   WORLD,
+  type Mode,
   type PowerUpKind,
 } from './config';
 import type { SoundType } from '../audio/sfx';
@@ -42,6 +46,9 @@ export const SKIP_ENABLED = import.meta.env.DEV;
 /** Kills drones and weavers outright, takes a big chunk out of another heavy. Scales with enemy health. */
 const HEAVY_BLAST_DAMAGE = 6;
 
+/** Enemies count as something to shoot at from here on down; about the top edge of the screen. */
+const COMBO_VIEW_Z = -24;
+
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
 /**
@@ -57,8 +64,16 @@ export class World implements Stage {
   /** Seconds since `state` last changed. */
   private stateAge = 0;
   private lastState: GameState = 'menu';
+  /** The difficulty of this round, and the one chosen in the menu for the next. */
+  mode: Mode = 'medium';
+  nextMode: Mode = 'medium';
+  /** The round ended after the last level, not with the last life. */
+  won = false;
   score = 0;
-  lives: number = PLAYER.lives;
+  /** Kills in a row (a fraction while it sinks), and seconds since the last one; see COMBO. */
+  combo = 0;
+  private comboAge = 0;
+  lives: number = MODES.medium.lives;
   level = 1;
   /** Where we are in the script of this level. */
   script: ScriptState = newScript();
@@ -114,18 +129,22 @@ export class World implements Stage {
 
   /** Enemy health relative to the start of the game. */
   private get hpScale() {
-    return 1 + (this.difficulty - 1) * SCALING.hp;
+    return (1 + (this.difficulty - 1) * SCALING.hp) * MODES[this.mode].enemyHp;
   }
 
   private get enemyBulletSpeed() {
     const scale = 1 + (this.difficulty - 1) * SCALING.bulletSpeed;
-    return ENEMY_BULLET.speed * Math.min(SCALING.bulletSpeedMax, scale);
+    return ENEMY_BULLET.speed * Math.min(SCALING.bulletSpeedMax, scale) * MODES[this.mode].bulletSpeed;
   }
 
   start() {
     this.state = 'playing';
+    this.mode = this.nextMode;
+    this.won = false;
     this.score = 0;
-    this.lives = PLAYER.lives;
+    this.combo = 0;
+    this.comboAge = 0;
+    this.lives = MODES[this.mode].lives;
     this.level = 1;
     this.script = newScript();
     this.boss = null;
@@ -164,7 +183,18 @@ export class World implements Stage {
     return this.boss !== null;
   }
 
+  /** The last boss is beaten. This is also a game over, just a happy one. */
+  private win() {
+    this.won = true;
+    this.state = 'gameover';
+    this.score += this.lives * LIFE_BONUS;
+    this.player.invuln = 0; // or the ship could stay invisible, in the middle of blinking
+    this.clearScreen(COLORS.player, false);
+    this.sound('victory');
+  }
+
   nextLevel() {
+    if (this.level >= WORLDS.length) return this.win();
     this.level++;
     this.script = newScript();
     this.sound('levelUp');
@@ -177,6 +207,7 @@ export class World implements Stage {
   skipLevel() {
     this.boss = null;
     this.nextLevel();
+    if (this.won) return;
     if (this.isUseful('weapon')) {
       const { x, z } = this.player;
       this.drop('weapon', x, z - 6);
@@ -228,6 +259,7 @@ export class World implements Stage {
       if (SKIP_ENABLED && input.wasPressed('Tab')) this.skipLevel();
       if (SKIP_ENABLED && input.wasPressed('KeyT')) this.skipStep();
       this.updatePlayer(dt);
+      this.updateCombo(dt);
       updateScript(this, dt);
     }
 
@@ -244,6 +276,34 @@ export class World implements Stage {
     compact(this.powerUps);
 
     input.endFrame();
+  }
+
+  // ----------------------------------------------------------------- combo
+
+  /** What points are multiplied with. */
+  get multiplier() {
+    return Math.min(COMBO.maxMultiplier, 1 + Math.floor(this.combo / COMBO.killsPerStep));
+  }
+
+  /** The way to the next step of the multiplier, 0..1. At the maximum, what's left before it drops. */
+  get comboProgress() {
+    return this.combo / COMBO.killsPerStep - (this.multiplier - 1);
+  }
+
+  private addKill() {
+    this.combo = Math.min(COMBO.killsPerStep * COMBO.maxMultiplier, this.combo + 1);
+    this.comboAge = 0;
+  }
+
+  /** The combo sinks after a while without kills, but only while there is something to shoot at. */
+  private updateCombo(dt: number) {
+    const b = this.boss;
+    const target = b
+      ? b.t > 0 && b.dying <= 0
+      : this.enemies.some((e) => !e.dead && e.dying <= 0 && e.z > COMBO_VIEW_Z && e.z < this.player.z);
+    if (!target) return;
+    this.comboAge += dt;
+    if (this.comboAge > COMBO.patience) this.combo = Math.max(0, this.combo - dt / COMBO.sinkTime);
   }
 
   // ---------------------------------------------------------------- player
@@ -349,6 +409,8 @@ export class World implements Stage {
     }
     this.lives--;
     this.livesLost++;
+    this.combo *= COMBO.keptOnHit;
+    this.comboAge = 0;
     p.weapon = Math.max(0, p.weapon - 1);
     this.effects.blast(p.x, p.z, COLORS.player, 1.5, true);
     this.sound('playerHit', p.x);
@@ -404,7 +466,7 @@ export class World implements Stage {
 
   /** Time since the last weapon upgrade dropped as a share of the wait for the next one; 0 at the maximum. */
   private get weaponWait() {
-    return this.isUseful('weapon') ? this.weaponDropAge / WEAPON_DROP_AFTER[this.player.weapon] : 0;
+    return this.isUseful('weapon') ? this.weaponDropAge / (WEAPON_DROP_AFTER[this.player.weapon] * MODES[this.mode].weaponWait) : 0;
   }
 
   private get weaponDue() {
@@ -491,7 +553,7 @@ export class World implements Stage {
       baseX: x,
       phase,
       t: 0,
-      hp: Math.round(hp * this.hpScale),
+      hp: Math.max(1, Math.round(hp * this.hpScale)),
       gun: { cd: weapon ? rand(...weapon.first) : 0, volley: 0 },
       stage: 0,
       stageT: 0,
@@ -539,7 +601,8 @@ export class World implements Stage {
     const weapon = ENEMIES[e.kind].weapon;
     if (!weapon || !this.canFire(e, weapon.startZ)) return;
     const waiting = !!weapon.gap && this.heavyFireCd > 0;
-    if (!stepGun(e.gun, weapon.attack, dt * weapon.aggression(this.difficulty), waiting)) return;
+    const rate = weapon.aggression(this.difficulty) * MODES[this.mode].fireRate;
+    if (!stepGun(e.gun, weapon.attack, dt * rate, waiting)) return;
     if (weapon.gap) this.heavyFireCd = weapon.gap;
     this.fire(weapon.attack, e.x, e.z, e.gun.volley - 1);
   }
@@ -606,7 +669,10 @@ export class World implements Stage {
     if (e.hp <= 0 && !e.dead && e.dying <= 0) {
       const stats = ENEMIES[e.kind];
       // Blasts can still kill enemies after the game ended, but the final score is settled.
-      if (scored && this.state === 'playing') this.score += stats.score;
+      if (scored && this.state === 'playing') {
+        this.score += stats.score * this.multiplier;
+        this.addKill();
+      }
       if (stats.deathTime > 0) {
         e.dying = stats.deathTime;
         e.popCd = 0;
@@ -628,7 +694,8 @@ export class World implements Stage {
 
   spawnBoss(rank: BossRank) {
     const world = this.worldIndex;
-    this.boss = createBoss(WORLDS[world].level.bosses[rank], rank, world, 1 + (this.difficulty - 1) * BOSS.hpScaling);
+    const hpScale = (1 + (this.difficulty - 1) * BOSS.hpScaling) * MODES[this.mode].enemyHp;
+    this.boss = createBoss(WORLDS[world].level.bosses[rank], rank, world, hpScale);
   }
 
   private updateBoss(dt: number) {
@@ -671,12 +738,16 @@ export class World implements Stage {
   private damageBoss(b: Boss, amount: number) {
     b.hp = Math.max(0, b.hp - amount);
     b.flash = 0.07;
+    this.comboAge = 0;
     this.sound('hit', b.x);
     if (b.hp > 0) return;
     b.dying = BOSS.deathTime;
     this.clearBullets();
     this.effects.addTrauma(0.5);
-    if (this.state === 'playing') this.score += BOSS.score[b.rank];
+    if (this.state === 'playing') {
+      this.score += BOSS.score[b.rank] * this.multiplier;
+      this.addKill();
+    }
   }
 
   // --------------------------------------------------------------- bullets

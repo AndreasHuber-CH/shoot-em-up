@@ -15,7 +15,10 @@ const STORAGE_KEY = 'shmup.round';
  * and so are the counters that trigger HUD messages, which would show the last one again.
  */
 const FIELDS = [
+  'mode',
   'score',
+  'combo',
+  'comboAge',
   'lives',
   'level',
   'script',

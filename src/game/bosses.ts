@@ -3,6 +3,7 @@
  * around its place at the top of the screen, and changes its attacks as it loses health.
  * Damage, drops and its end are up to world.ts.
  */
+import { MODES } from './config';
 import type { Boss, BossRank, Sim } from './entities';
 import { stepGun, type Attack } from './patterns';
 
@@ -105,7 +106,7 @@ export function updateBoss(b: Boss, def: BossDef, dt: number, sim: Sim, mayFire:
 
   if (b.hold > 0) b.hold -= dt;
   else if (mayFire) {
-    const haste = Math.min(MAX_HASTE, 1 + (sim.level - 1) * 0.04);
+    const haste = Math.min(MAX_HASTE, 1 + (sim.level - 1) * 0.04) * MODES[sim.mode].fireRate;
     def.phases[b.phase].attacks.forEach((attack, i) => {
       if (stepGun(b.guns[i], attack, dt * haste)) sim.fire(attack, b.x, b.z, b.guns[i].volley - 1);
     });

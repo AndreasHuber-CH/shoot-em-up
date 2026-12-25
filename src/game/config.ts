@@ -2,6 +2,51 @@
 // Coordinate system: the play field is the XZ plane at y = 0.
 // "Up" on screen is -Z (enemies come from negative Z towards the player).
 
+/** The difficulty the player chooses. Not to be confused with `difficulty`, which rises during a round. */
+export type Mode = 'easy' | 'medium' | 'hard' | 'brutal';
+
+interface ModeRules {
+  /** At the start of a round. */
+  lives: number;
+  /** The factors apply on top of everything else, also of the upper limits (e.g. bulletSpeedMax). */
+  enemyHp: number;
+  bulletSpeed: number;
+  /** How often enemies and bosses fire. */
+  fireRate: number;
+  /** How quickly the waves follow each other. */
+  wavePace: number;
+  /** Time between weapon upgrades, see WEAPON_DROP_AFTER. */
+  weaponWait: number;
+  /** The special enemies of all worlds mix, instead of staying in their own. */
+  mixedEnemies: boolean;
+}
+
+export const MODES: Record<Mode, ModeRules> = {
+  easy: { lives: 4, enemyHp: 0.8, bulletSpeed: 0.8, fireRate: 0.7, wavePace: 0.8, weaponWait: 0.75, mixedEnemies: false },
+  medium: { lives: 3, enemyHp: 1, bulletSpeed: 1, fireRate: 1, wavePace: 1, weaponWait: 1, mixedEnemies: false },
+  hard: { lives: 3, enemyHp: 1.1, bulletSpeed: 1.12, fireRate: 1.25, wavePace: 1.15, weaponWait: 1.1, mixedEnemies: false },
+  brutal: { lives: 2, enemyHp: 1.2, bulletSpeed: 1.25, fireRate: 1.5, wavePace: 1.3, weaponWait: 1.25, mixedEnemies: true },
+};
+
+/** From easy to hard. */
+export const MODE_LIST = Object.keys(MODES) as Mode[];
+
+/** Kills in a row multiply the points. */
+export const COMBO = {
+  /** This many kills raise the multiplier by 1. */
+  killsPerStep: 10,
+  maxMultiplier: 8,
+  /** Seconds without a kill before the combo starts to sink. */
+  patience: 3,
+  /** Seconds per kill it loses then. */
+  sinkTime: 0.3,
+  /** Losing a life leaves this share of it. */
+  keptOnHit: 0.5,
+} as const;
+
+/** Points for every life left after the last level. */
+export const LIFE_BONUS = 50000;
+
 export const FIELD = {
   halfWidth: 10.5,
   playerMinZ: -14,
@@ -16,7 +61,6 @@ export const PLAYER = {
   radius: 0.75,
   bulletSpeed: 46,
   gunOffsetX: 0.55,
-  lives: 3,
   invulnTime: 2.2,
   /** Losing a life clears the screen like a bomb. No new enemies arrive for this many seconds. */
   respiteTime: 1.5,

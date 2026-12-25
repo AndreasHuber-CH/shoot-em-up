@@ -2,7 +2,7 @@
  * Plays the script of a level: which waves come for how long, and when the bosses appear.
  * The script is fixed for each world, but every wave is a random pick from one of its lists.
  */
-import { WAVES } from './config';
+import { MODES, WAVES, type Mode } from './config';
 import type { BossRank, ScriptState, Sim } from './entities';
 import { WORLDS, worldIndexForLevel } from './worlds';
 import type { ScriptStep, WaveChoice } from './worlds/types';
@@ -11,6 +11,8 @@ import type { ScriptStep, WaveChoice } from './worlds/types';
 export const BOSS_WARNING_TIME = 2.5;
 /** Seconds of quiet after a boss. */
 const BREATHER = 2;
+/** The same after the very last boss: long enough to catch what it dropped. */
+const LAST_BREATHER = 4;
 
 export const newScript = (): ScriptState => ({ step: 0, t: 0, waveCd: 1, bossCame: false });
 
@@ -31,16 +33,16 @@ export function announcedBoss(level: number, s: ScriptState): BossRank | null {
   return step && 'boss' in step && !s.bossCame ? step.boss : null;
 }
 
-/** From the second time through the worlds on, the special enemies of all worlds mix in. */
-function choices(level: number, list: string): WaveChoice[] {
+/** In some modes, the special enemies of all worlds mix in. */
+function choices(level: number, mode: Mode, list: string): WaveChoice[] {
   const own = WORLDS[worldIndexForLevel(level)].level.waves[list];
-  if (level <= WORLDS.length) return own;
+  if (!MODES[mode].mixedEnemies) return own;
   const guests = WORLDS.filter((_, i) => i !== worldIndexForLevel(level)).map((w) => ({ weight: 0.6, wave: w.level.signature }));
   return [...own, ...guests];
 }
 
 function sendWave(sim: Sim, list: string) {
-  const options = choices(sim.level, list).map((c) => ({
+  const options = choices(sim.level, sim.mode, list).map((c) => ({
     wave: c.wave,
     weight: c.weight * (c.growing ? sim.difficulty : 1),
   }));
@@ -53,6 +55,7 @@ export interface Stage extends Sim {
   readonly script: ScriptState;
   readonly bossPresent: boolean;
   spawnBoss(rank: BossRank): void;
+  /** Or the end of the game, after the last level. */
   nextLevel(): void;
 }
 
@@ -63,13 +66,13 @@ export function updateScript(stage: Stage, dt: number) {
   s.t += dt;
 
   if (!step) {
-    if (s.t > BREATHER) stage.nextLevel();
+    if (s.t > (stage.level < WORLDS.length ? BREATHER : LAST_BREATHER)) stage.nextLevel();
   } else if ('waves' in step) {
     s.waveCd -= dt;
     if (s.waveCd <= 0) {
       const { base, perDifficulty, min } = WAVES.interval;
       const interval = Math.max(min, base - stage.difficulty * perDifficulty);
-      s.waveCd = (interval / (step.pace ?? 1)) * (0.8 + Math.random() * 0.4);
+      s.waveCd = (interval / (step.pace ?? 1) / MODES[stage.mode].wavePace) * (0.8 + Math.random() * 0.4);
       sendWave(stage, step.waves);
     }
     if (s.t >= step.seconds) nextStep(s);

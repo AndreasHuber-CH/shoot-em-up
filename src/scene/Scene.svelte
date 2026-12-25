@@ -26,7 +26,11 @@
     for (const s of world.sounds) sfx.play(s.type, s.x);
     music.update(world.state, world.difficulty, world.worldIndex, world.bossPresent || !!world.announcedBoss);
     ui.state = world.state;
+    ui.mode = world.mode;
+    ui.won = world.won;
     ui.score = world.score;
+    ui.multiplier = world.multiplier;
+    ui.comboProgress = world.comboProgress;
     ui.lives = world.lives;
     ui.level = world.level;
     ui.worldIndex = world.worldIndex;

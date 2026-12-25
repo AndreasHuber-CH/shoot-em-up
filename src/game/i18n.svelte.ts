@@ -3,7 +3,7 @@
  * Press L in the game to switch; the choice is remembered in this browser.
  */
 
-import type { PowerUpKind } from './config';
+import type { Mode, PowerUpKind } from './config';
 
 export type Lang = 'en' | 'fr' | 'de';
 export const LANGS: Lang[] = ['en', 'fr', 'de'];
@@ -53,6 +53,11 @@ const STRINGS = {
     devSkip: 'Dev: TAB skips to the next level, T to the next part of it',
     paused: 'PAUSED',
     pressContinue: 'Press P to continue',
+    modes: { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD', brutal: 'BRUTAL' },
+    difficulty: 'Difficulty',
+    victory: 'VICTORY!',
+    livesBonus: 'Bonus for lives left',
+    combo: 'Combo',
     gameOver: 'GAME OVER',
     pressNext: 'Press ENTER to continue',
     player: 'Player',
@@ -114,6 +119,11 @@ const STRINGS = {
     devSkip: 'Dev : TAB passe au niveau suivant, T à la prochaine partie du niveau',
     paused: 'PAUSE',
     pressContinue: 'Appuyez sur P pour reprendre',
+    modes: { easy: 'FACILE', medium: 'MOYEN', hard: 'DIFFICILE', brutal: 'BRUTAL' },
+    difficulty: 'Difficulté',
+    victory: 'VICTOIRE !',
+    livesBonus: 'Bonus pour les vies restantes',
+    combo: 'Combo',
     gameOver: 'FIN DE PARTIE',
     pressNext: 'Appuyez sur ENTRÉE pour continuer',
     player: 'Joueur',
@@ -175,6 +185,11 @@ const STRINGS = {
     devSkip: 'Dev: TAB springt zum nächsten Level, T zum nächsten Teil davon',
     paused: 'PAUSE',
     pressContinue: 'P drücken zum Fortsetzen',
+    modes: { easy: 'LEICHT', medium: 'MITTEL', hard: 'SCHWER', brutal: 'BRUTAL' },
+    difficulty: 'Schwierigkeit',
+    victory: 'GEWONNEN!',
+    livesBonus: 'Bonus für übrige Leben',
+    combo: 'Combo',
     gameOver: 'GAME OVER',
     pressNext: 'ENTER drücken für weiter',
     player: 'Spieler',
@@ -194,7 +209,7 @@ const STRINGS = {
     levelShort: 'L',
     colon: ': ',
   },
-} satisfies Record<Lang, Record<string, string | Record<PowerUpKind, string>>>;
+} satisfies Record<Lang, Record<string, string | Record<PowerUpKind, string> | Record<Mode, string>>>;
 
 function initialLang(): Lang {
   try {

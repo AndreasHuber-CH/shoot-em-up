@@ -5,7 +5,7 @@
  * round is saved as JSON; see save.ts.
  */
 import type { SoundType } from '../audio/sfx';
-import type { PowerUpKind } from './config';
+import type { Mode, PowerUpKind } from './config';
 import type { Effects } from './effects';
 import type { EnemyKind } from './enemies';
 import type { Attack, Gun } from './patterns';
@@ -112,6 +112,8 @@ export interface Sim {
   readonly player: Player;
   readonly effects: Effects;
   readonly level: number;
+  /** The difficulty the player chose. */
+  readonly mode: Mode;
   /** 1 at the start, then growing slowly; drives spawn rate and enemy aggression. */
   readonly difficulty: number;
   sound(type: SoundType, x?: number): void;

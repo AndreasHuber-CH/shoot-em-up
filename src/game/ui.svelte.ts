@@ -1,11 +1,18 @@
-import type { PowerUpKind } from './config';
+import type { Mode, PowerUpKind } from './config';
 import type { BossRank } from './entities';
 import type { GameState } from './world';
 
 /** Reactive mirror of the values the HTML HUD shows. Synced from the World every frame. */
 export const ui = $state({
   state: 'menu' as GameState,
+  /** The difficulty of this round. */
+  mode: 'medium' as Mode,
+  /** The round ended with a victory. */
+  won: false,
   score: 0,
+  /** The combo: what points are multiplied with, and the way to the next step (0..1). */
+  multiplier: 1,
+  comboProgress: 0,
   lives: 0,
   level: 1,
   worldIndex: 0,

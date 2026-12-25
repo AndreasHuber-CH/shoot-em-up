@@ -17,7 +17,8 @@
       if (!ship) return;
       const p = world.player;
       const blinking = p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0;
-      ship.visible = (world.state === 'playing' || world.state === 'paused') && !blinking;
+      const alive = world.state === 'playing' || world.state === 'paused' || (world.state === 'gameover' && world.won);
+      ship.visible = alive && !blinking;
       ship.position.set(p.x, 0, p.z);
       ship.rotation.z = p.bank;
       if (shield) {

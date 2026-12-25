@@ -6,14 +6,16 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 
 ## Features
 
+- Four difficulties, from Easy to Brutal. The game is won after the last of the six worlds, with a bonus for every life left.
+- A combo multiplier: kills in a row raise it up to ×8, pauses let it sink, and losing a life halves it.
 - Six themed worlds, one per level: Neon City, Desert Canyon, Frozen Sea, Orbital Station, Volcano and Alien Jungle. Sky, light, scenery, enemy colors and music cross-fade from one world to the next.
 - Each level follows a script: waves, a mid-boss, harder waves and an end boss that must be defeated. The waves are picked at random from a list of their world, so no two rounds are the same.
 - Twelve bosses, two per world, with a health bar and attacks that change as they lose health: fans, rings, spirals, walls with a gap, rain and more.
-- Three enemy types that appear everywhere, plus one special enemy per world, such as a sniper that shows where it will shoot, or a pod that splits when hit. From the second time through the worlds on, the special enemies mix.
+- Three enemy types that appear everywhere, plus one special enemy per world, such as a sniper that shows where it will shoot, or a pod that splits when hit. On Brutal, the special enemies of all worlds mix.
 - Power-ups dropped by enemies: weapon upgrades (twin shot up to a wide spread), a shield that absorbs one hit, a bomb that clears the screen, and extra lives. Losing a life costs one weapon level, but clears the screen.
 - Bloom glow, muzzle flashes, bullet and engine trails, screen shake, debris and scorch marks.
 - Synthesized sound effects and a generated synthwave soundtrack that changes with each world.
-- Several players can share a device, each with a name and an avatar, and compete on a top-10 leaderboard, where everyone keeps at least their best score. It is stored in the browser only. Scores from before a change to the gameplay are grayed out and rank below newer ones.
+- Several players can share a device, each with a name and an avatar, and compete on a top-10 leaderboard per difficulty, where everyone keeps at least their best score. It is stored in the browser only. Scores from before a change to the gameplay are grayed out and rank below newer ones.
 - Leaving the page pauses the round and saves it in the browser, so it can go on later, even after a reload. Animations, music and sound stop while the window is in the background, to save battery.
 - English, French and German.
 - A settings menu with volume controls; settings are remembered in the browser.
@@ -25,6 +27,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 | Move | WASD or arrow keys | Drag anywhere on the screen |
 | Shoot | Space | Automatic while touching |
 | Choose the player (start screen) | Left / right arrow | Tap an avatar |
+| Choose the difficulty (start screen) | Up / down arrow | Tap one |
 | Pause | P or Esc | ❚❚ button |
 | Settings | Esc (start screen) or Enter (while paused) | Settings button (start screen or while paused) |
 | End the round (the score counts) | Q (while paused) | End round button (while paused) |

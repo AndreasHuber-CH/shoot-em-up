@@ -1,26 +1,49 @@
-<!-- The top 10 on this device. Scores from older versions of the game are grayed out. -->
+<!-- The top 10 on this device, one list per difficulty. Scores from older versions of the game are grayed out. -->
 <script lang="ts">
+  import { MODE_LIST, type Mode } from '../game/config';
   import { t } from '../game/i18n.svelte';
   import { isCurrent, leaderboard } from '../game/players.svelte';
+  import ModePicker from './ModePicker.svelte';
+
+  interface Props {
+    /** The difficulty to show first. */
+    initial: Mode;
+    /** Left and right switch the difficulty. */
+    arrowKeys?: boolean;
+  }
+  const { initial, arrowKeys = false }: Props = $props();
 
   const T = $derived(t());
+  // svelte-ignore state_referenced_locally
+  let mode = $state(initial);
+  const entries = $derived(leaderboard.entries.filter((e) => e.mode === mode));
+
+  function onKeyDown(e: KeyboardEvent) {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.code];
+    if (!arrowKeys || !step) return;
+    mode = MODE_LIST[(MODE_LIST.indexOf(mode) + step + MODE_LIST.length) % MODE_LIST.length];
+  }
 </script>
 
-{#if leaderboard.entries.length === 0}
+<svelte:window onkeydown={onKeyDown} />
+
+<ModePicker selected={mode} onselect={(m) => (mode = m)} small />
+
+{#if entries.length === 0}
   <p class="note">{T.noScores}</p>
 {:else}
   <ol>
-    {#each leaderboard.entries as e, i (e.id)}
+    {#each entries as e, i (e.id)}
       <li class={{ old: !isCurrent(e), latest: e.id === leaderboard.latestId }}>
         <span class="rank">{i + 1}</span>
         <span>{e.avatar}</span>
         <span class="name">{e.name}</span>
-        <span class="level">{T.levelShort}{e.level}</span>
+        <span class="level">{e.won ? '🏆' : `${T.levelShort}${e.level}`}</span>
         <span class="score">{e.score}</span>
       </li>
     {/each}
   </ol>
-  {#if leaderboard.entries.some((e) => !isCurrent(e))}
+  {#if entries.some((e) => !isCurrent(e))}
     <p class="note">{T.oldScores}</p>
   {/if}
 {/if}

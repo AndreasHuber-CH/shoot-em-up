@@ -25,6 +25,7 @@ export type SoundType =
   | 'explosionBig'
   | 'playerHit'
   | 'gameOver'
+  | 'victory'
   | 'start'
   | 'levelUp'
   | 'powerUp'
@@ -350,6 +351,27 @@ class Sfx {
           filter: { type: 'lowpass', f0: 900, f1: 150, q: 4 },
           wet: 0.7,
         });
+        break;
+      case 'victory':
+        // Fanfare: three quick steps up, then a long bright chord.
+        [523, 659, 784].forEach((f, i) =>
+          tone({ wave: 'triangle', f0: f, f1: f, dur: 0.3, gain: 0.1, delay: i * 0.14, detune: 8, wet: 0.4 }),
+        );
+        for (const f of [523, 659, 784, 1047, 1319]) {
+          tone({
+            wave: 'sawtooth',
+            f0: f,
+            f1: f,
+            dur: 2.4,
+            gain: 0.035,
+            attack: 0.04,
+            hold: 0.7,
+            delay: 0.45,
+            detune: 10,
+            filter: { type: 'lowpass', f0: 3500, f1: 900 },
+            wet: 0.6,
+          });
+        }
         break;
       case 'start':
         // Rising whoosh: filtered noise sweep plus a soft tone.

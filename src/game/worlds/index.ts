@@ -1,6 +1,6 @@
 /**
- * The themed worlds, in playing order. Each level is played in the next one; after the last
- * the sequence starts over, with the difficulty still rising.
+ * The themed worlds, in playing order. Each level is played in the next one, and
+ * the game is won after the last.
  *
  * A world is a folder with two files of data: `level.ts` (script, waves, bosses) and `look.ts`
  * (colors, scenery, music, boss shapes). To add one, copy a folder and list it here.
@@ -31,7 +31,7 @@ export const WORLDS: { level: LevelConfig; look: WorldLook }[] = [
 
 export const LOOKS = WORLDS.map((w) => w.look);
 
-export const worldIndexForLevel = (level: number) => (level - 1) % WORLDS.length;
+export const worldIndexForLevel = (level: number) => level - 1;
 
 const ownColors = Object.assign({}, ...LOOKS.map((l) => l.ownEnemies));
 /** For each world, the color of every kind of enemy. */

@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { COLORS, POWERUP_COLORS, WEAPON_LEVELS } from '../game/config';
+  import { COLORS, LIFE_BONUS, MODE_LIST, POWERUP_COLORS, WEAPON_LEVELS } from '../game/config';
   import { i18n, keys, t } from '../game/i18n.svelte';
   import type { BossRank } from '../game/entities';
   import type { Input } from '../game/input';
   import { LOOKS } from '../game/worlds';
   import { ui } from '../game/ui.svelte';
   import { SKIP_ENABLED, type World } from '../game/world';
-  import { currentPlayer, leaderboard, players, selectPlayer, type Player } from '../game/players.svelte';
+  import { currentPlayer, leaderboard, players, selectMode, selectPlayer, type Player } from '../game/players.svelte';
   import Leaderboard from './Leaderboard.svelte';
+  import ModePicker from './ModePicker.svelte';
+  import { MODE_COLORS } from './modes';
   import PlayerForm from './PlayerForm.svelte';
   import PlayerPicker from './PlayerPicker.svelte';
   import { press } from './press';
@@ -67,12 +69,21 @@
   $effect(() => {
     world.dialogOpen = dialog !== null;
   });
+  $effect(() => {
+    world.nextMode = player.mode;
+  });
 
   /** Select the next (1) or previous (-1) player, starting over at the end. */
   function switchPlayer(step: number) {
     const { list } = players;
     const i = list.findIndex((p) => p.id === player.id);
     selectPlayer(list[(i + step + list.length) % list.length].id);
+  }
+
+  /** Choose a harder (1) or easier (-1) difficulty. */
+  function switchMode(step: number) {
+    const mode = MODE_LIST[MODE_LIST.indexOf(player.mode) + step];
+    if (mode) selectMode(mode);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -82,6 +93,8 @@
     } else if (ui.state === 'menu' && ui.menuReady && !dialog) {
       if (e.code === 'ArrowLeft') switchPlayer(-1);
       if (e.code === 'ArrowRight') switchPlayer(1);
+      if (e.code === 'ArrowUp') switchMode(1);
+      if (e.code === 'ArrowDown') switchMode(-1);
       if (e.code === 'Escape' && !e.repeat) openSettings();
     } else if (ui.state === 'paused' && !ui.settingsOpen) {
       if (e.key.toLowerCase() === 'q') confirmEnd = true;
@@ -106,6 +119,15 @@
             <span class={{ on: i <= ui.weapon }}></span>
           {/each}
         </div>
+        {#if ui.multiplier > 1}
+          <div class="combo" role="img" aria-label={`${T.combo} ×${ui.multiplier}`}>
+            <!-- Re-created on every change, which restarts its animation. -->
+            {#key ui.multiplier}
+              <span class="multiplier">×{ui.multiplier}</span>
+            {/key}
+            <span class="combo-bar"><span class="combo-fill" style:transform={`scaleX(${ui.comboProgress})`}></span></span>
+          </div>
+        {/if}
       </div>
       <div class="center">
         <div class="label">{T.level}</div>
@@ -174,6 +196,10 @@
       <h1>SHOOT 'EM UP</h1>
       <p class="who">{T.whoPlays}{!ui.touch && players.list.length > 1 ? '  ← →' : ''}</p>
       <PlayerPicker onedit={editPlayer} />
+      <ModePicker selected={player.mode} onselect={selectMode} />
+      {#if !ui.touch}
+        <p class="mode-hint">{T.difficulty}  ↓ ↑</p>
+      {/if}
       <button class="btn play" onpointerdown={noFocus} onclick={() => input.press('Enter')}>
         <span class="play-label">▶ {T.play}</span>
         <span class="play-name">{player.avatar} {player.name}</span>
@@ -181,10 +207,12 @@
       {#if !ui.touch}
         <p class="sub">{T.pressStart}</p>
       {/if}
-      <button class="menu-btn" onpointerdown={press(() => (dialog = { kind: 'scores' }))}>🏆 {T.leaderboard}</button>
-      <button class="menu-btn" onpointerdown={press(openSettings)}>
-        ⚙ {T.openSettingsBtn}{ui.touch ? '' : ' (ESC)'}
-      </button>
+      <div class="menu-row">
+        <button class="menu-btn" onpointerdown={press(() => (dialog = { kind: 'scores' }))}>🏆 {T.leaderboard}</button>
+        <button class="menu-btn" onpointerdown={press(openSettings)}>
+          ⚙ {T.openSettingsBtn}{ui.touch ? '' : ' (ESC)'}
+        </button>
+      </div>
       <p class="help">{ui.touch ? T.touchHelp : help}</p>
       {#if SKIP_ENABLED && !ui.touch}
         <p class="help dev">{T.devSkip}</p>
@@ -206,6 +234,7 @@
   {:else if ui.state === 'paused'}
     <div class="overlay">
       <h2>{T.paused}</h2>
+      <p class="mode" style:color={MODE_COLORS[ui.mode]}>{T.modes[ui.mode]}</p>
       {#if ui.touch}
         <button class="btn" onpointerdown={tapKey('KeyP')}>{T.resume}</button>
         <button class="btn" onpointerdown={tapKey('Enter')}>{T.openSettingsBtn}</button>
@@ -219,9 +248,14 @@
     </div>
   {:else if ui.state === 'gameover'}
     <div class="overlay">
-      <h2>{T.gameOver}</h2>
-      <p class="result-name">{player.avatar} {player.name}</p>
+      <h2>{ui.won ? T.victory : T.gameOver}</h2>
+      <p class="result-name">
+        {player.avatar} {player.name} · <span class="mode" style:color={MODE_COLORS[ui.mode]}>{T.modes[ui.mode]}</span>
+      </p>
       <p class="result">{T.level} {ui.level} · <span class="score">{fmt(ui.score)}</span></p>
+      {#if ui.won}
+        <p class="best">{kv(T.livesBonus, `${ui.lives} × ${LIFE_BONUS}`)}</p>
+      {/if}
       {#if missing < 0}
         <p class="best new">⭐ {T.newBest} ⭐</p>
       {:else if leaderboard.previousBest > 0}
@@ -231,7 +265,7 @@
             : ''}
         </p>
       {/if}
-      <Leaderboard />
+      <Leaderboard initial={ui.mode} />
       <button class="btn next" disabled={!ui.menuReady} onpointerdown={noFocus} onclick={() => input.press('Enter')}>
         {T.next}
       </button>
@@ -246,7 +280,7 @@
   {:else if dialog?.kind === 'scores'}
     <div class="overlay scores" role="dialog" tabindex="-1" onpointerdown={press(closeDialog)}>
       <h2>{T.leaderboard}</h2>
-      <Leaderboard />
+      <Leaderboard initial={player.mode} arrowKeys />
       <button class="btn" onpointerdown={press(closeDialog)}>{T.back}</button>
     </div>
   {/if}
@@ -310,6 +344,46 @@
   .weapon .on {
     background: #fff27a;
     box-shadow: 0 0 6px rgba(255, 242, 122, 0.7);
+  }
+
+  .combo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    color: #ff8fe5;
+  }
+
+  .multiplier {
+    min-width: 1.4em;
+    font-size: 24px;
+    font-weight: bold;
+    line-height: 1;
+    animation: combo 0.3s ease-out;
+  }
+
+  @keyframes combo {
+    0% {
+      transform: scale(1.6);
+    }
+    100% {
+      transform: none;
+    }
+  }
+
+  .combo-bar {
+    width: 44px;
+    height: 5px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 2px;
+  }
+
+  .combo-fill {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform-origin: left;
   }
 
   .pickup {
@@ -478,6 +552,17 @@
     opacity: 0.8;
   }
 
+  .mode {
+    font-weight: bold;
+  }
+
+  .mode-hint {
+    white-space: pre-wrap;
+    margin: 0 0 4px;
+    font-size: 12px;
+    opacity: 0.7;
+  }
+
   .play {
     display: flex;
     flex-direction: column;
@@ -563,8 +648,15 @@
     margin-top: 20px;
   }
 
-  .menu-btn {
+  .menu-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
     margin-top: 10px;
+  }
+
+  .menu-btn {
     padding: 8px 16px;
     font-size: 15px;
     background: rgba(53, 232, 255, 0.12);

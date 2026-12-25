@@ -67,7 +67,7 @@
   });
 
   $effect(() => {
-    if (ui.state === 'gameover') untrack(() => recordScore(ui.score, ui.level));
+    if (ui.state === 'gameover') untrack(() => recordScore(ui.score, ui.level, ui.mode, ui.won));
   });
 
   $effect(() => {
