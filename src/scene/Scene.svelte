@@ -42,6 +42,7 @@
     ui.weapon = world.player.weapon;
     ui.lastPickup = world.lastPickup;
     ui.pickupCount = world.pickupCount;
+    ui.livesLost = world.livesLost;
   });
 
   // svelte-ignore state_referenced_locally

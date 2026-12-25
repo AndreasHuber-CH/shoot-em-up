@@ -18,6 +18,8 @@ export const PLAYER = {
   gunOffsetX: 0.55,
   lives: 3,
   invulnTime: 2.2,
+  /** Losing a life clears the screen like a bomb. No new enemies arrive for this many seconds. */
+  respiteTime: 1.5,
 } as const;
 
 interface WeaponLevel {
@@ -86,9 +88,14 @@ export const SCALING = {
 
 export type PowerUpKind = 'weapon' | 'shield' | 'bomb' | 'life';
 
-/** Relative chance of each kind when something drops. Kinds that would do nothing are skipped. */
-export const POWERUP_WEIGHTS: Record<PowerUpKind, number> = {
-  weapon: 1.5,
+/**
+ * Weapon upgrades don't depend on luck: once this many seconds have passed since the last one
+ * dropped, the next destroyed enemy leaves one. One entry per weapon level, except the last.
+ */
+export const WEAPON_DROP_AFTER = [25, 45, 70];
+
+/** Relative chance of the other kinds when something drops. Kinds that would do nothing are skipped. */
+export const POWERUP_WEIGHTS: Record<Exclude<PowerUpKind, 'weapon'>, number> = {
   shield: 3,
   bomb: 2,
   life: 0.6,
@@ -98,7 +105,7 @@ export const POWERUP = {
   /** Generous, so grabbing one doesn't need precision. */
   radius: 1.1,
   fallSpeed: 5,
-  /** Minimum seconds between drops. */
+  /** Minimum seconds between drops. Weapon upgrades that are due don't wait for it. */
   cooldown: 6,
   maxLives: 5,
   /** Points for a pickup that has no effect (e.g. a second shield). */
@@ -126,13 +133,13 @@ export const ENEMIES: Record<
     score: number;
     /** Seconds of a staged death (flashing, shaking, small blasts) before the final explosion. 0 = instant. */
     deathTime: number;
-    /** Chance (0..1) to leave a power-up behind. */
+    /** Chance (0..1) to leave a power-up behind (other than a weapon upgrade, see WEAPON_DROP_AFTER). */
     dropChance: number;
   }
 > = {
-  drone: { hp: 1, radius: 0.85, speed: 9, score: 100, deathTime: 0, dropChance: 0.025 },
-  weaver: { hp: 3, radius: 0.95, speed: 5.5, score: 250, deathTime: 0, dropChance: 0.07 },
-  heavy: { hp: 20, radius: 1.9, speed: 2.4, score: 1000, deathTime: 0.45, dropChance: 0.4 },
+  drone: { hp: 1, radius: 0.85, speed: 9, score: 100, deathTime: 0, dropChance: 0.02 },
+  weaver: { hp: 3, radius: 0.95, speed: 5.5, score: 250, deathTime: 0, dropChance: 0.055 },
+  heavy: { hp: 20, radius: 1.9, speed: 2.4, score: 1000, deathTime: 0.45, dropChance: 0.32 },
 };
 
 export const WORLD = {
@@ -147,6 +154,8 @@ export const COLORS = {
   player: 0x35e8ff,
   playerBullet: 0xfff27a,
   enemyBullet: 0xff4fd8,
+  /** Losing a life; must not look like the bomb. */
+  lifeLost: 0xff1f3d,
 } as const;
 
 export const POWERUP_COLORS: Record<PowerUpKind, number> = {

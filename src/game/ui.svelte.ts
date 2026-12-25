@@ -13,6 +13,8 @@ export const ui = $state({
   lastPickup: 'weapon' as PowerUpKind,
   /** Pickups this game; a change means "show the message for lastPickup". */
   pickupCount: 0,
+  /** Lives lost this game; a change means "show the life lost message". */
+  livesLost: 0,
   settingsOpen: false,
   tapReady: true,
   /** Show touch controls and texts. Starts from the device type, then follows the last input used. */

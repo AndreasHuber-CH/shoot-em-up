@@ -10,6 +10,7 @@ import {
   POWERUP_WEIGHTS,
   SCALING,
   WAVES,
+  WEAPON_DROP_AFTER,
   WEAPON_LEVELS,
   WEAVER_AGGRESSION,
   WORLD,
@@ -112,6 +113,8 @@ export interface Ring {
   color: number;
   /** Damage dealt to enemies as the wavefront passes them (0 = harmless, just visual). */
   damage: number;
+  /** Whether enemies destroyed by this wave count for the score. */
+  scored: boolean;
   /** Enemies this wave has already hit, so each is damaged only once. */
   hits: Enemy[];
   dead: boolean;
@@ -193,6 +196,8 @@ export class World {
   /** The latest pickup and how many there were this game, for the HUD message. */
   lastPickup: PowerUpKind = 'weapon';
   pickupCount = 0;
+  /** Lives lost this game, for the HUD message. */
+  livesLost = 0;
   particles: Particle[] = [];
   rings: Ring[] = [];
   debris: Debris[] = [];
@@ -209,6 +214,8 @@ export class World {
   private spawnTimer = 0;
   /** Seconds until another power-up may drop. */
   private dropCd = 0;
+  /** Seconds since the last weapon upgrade dropped. Stands still while the weapon is at its maximum. */
+  private weaponDropAge = 0;
   /** Seconds until any heavy may fire again. */
   private heavyFireCd = 0;
   /** Fractional particles carried over between frames for the engine trail. */
@@ -265,7 +272,9 @@ export class World {
     this.enemyBullets.length = 0;
     this.powerUps.length = 0;
     this.pickupCount = 0;
+    this.livesLost = 0;
     this.dropCd = POWERUP.cooldown;
+    this.weaponDropAge = 0;
     this.sound('start');
   }
 
@@ -283,6 +292,7 @@ export class World {
     this.spawnTimer = Math.min(this.spawnTimer, 0.5);
     if (this.isUseful('weapon')) {
       const { x, z } = this.player;
+      this.weaponDropAge = 0;
       this.powerUps.push({ kind: 'weapon', x, z: z - 6, t: 0, dead: false });
     }
   }
@@ -478,6 +488,7 @@ export class World {
       return;
     }
     this.lives--;
+    this.livesLost++;
     p.weapon = Math.max(0, p.weapon - 1);
     this.blast(p.x, p.z, COLORS.player, 1.5, true);
     this.sound('playerHit', p.x);
@@ -491,6 +502,9 @@ export class World {
       this.enemyBullets.length = 0;
     } else {
       p.invuln = PLAYER.invulnTime;
+      // Room to recover, or one bad moment would cost several lives. No points: dying must not pay off.
+      this.clearScreen(COLORS.lifeLost, false);
+      this.spawnTimer = Math.max(this.spawnTimer, PLAYER.respiteTime);
     }
   }
 
@@ -510,14 +524,21 @@ export class World {
     }
   }
 
-  /** Called when an enemy is destroyed: sometimes it leaves a power-up behind. */
+  /** Called when an enemy is destroyed: it leaves a weapon upgrade if one is due, or sometimes another power-up. */
   private maybeDrop(e: Enemy) {
-    if (this.state !== 'playing' || this.dropCd > 0) return;
-    if (Math.random() >= ENEMIES[e.kind].dropChance) return;
+    if (this.state !== 'playing') return;
 
-    const kinds = (Object.keys(POWERUP_WEIGHTS) as PowerUpKind[]).filter((k) => this.isUseful(k));
-    let r = Math.random() * kinds.reduce((sum, k) => sum + POWERUP_WEIGHTS[k], 0);
-    const kind = kinds.find((k) => (r -= POWERUP_WEIGHTS[k]) <= 0) ?? 'bomb';
+    let kind: PowerUpKind;
+    if (this.isUseful('weapon') && this.weaponDropAge >= WEAPON_DROP_AFTER[this.player.weapon]) {
+      kind = 'weapon';
+      this.weaponDropAge = 0;
+    } else {
+      if (this.dropCd > 0 || Math.random() >= ENEMIES[e.kind].dropChance) return;
+      const all = Object.keys(POWERUP_WEIGHTS) as (keyof typeof POWERUP_WEIGHTS)[];
+      const kinds = all.filter((k) => this.isUseful(k));
+      let r = Math.random() * kinds.reduce((sum, k) => sum + POWERUP_WEIGHTS[k], 0);
+      kind = kinds.find((k) => (r -= POWERUP_WEIGHTS[k]) <= 0) ?? 'bomb';
+    }
 
     this.dropCd = POWERUP.cooldown;
     // Weavers can die outside the player's reach, so keep the drop inside the field.
@@ -527,6 +548,7 @@ export class World {
 
   private updatePowerUps(dt: number) {
     this.dropCd -= dt;
+    if (this.isUseful('weapon')) this.weaponDropAge += dt;
     const p = this.player;
     const reach = PLAYER.radius + POWERUP.radius;
     for (const u of this.powerUps) {
@@ -563,22 +585,22 @@ export class World {
         this.lives++;
         break;
       case 'bomb':
-        this.detonateBomb();
+        this.clearScreen(POWERUP_COLORS.bomb);
+        this.sound('explosionBig', p.x);
         break;
     }
   }
 
   /** Wipes out all enemy bullets at once, and the enemies as the shockwave reaches them. */
-  private detonateBomb() {
+  private clearScreen(color: number, scored = true) {
     const { x, z } = this.player;
-    this.dropCd = POWERUP.cooldown; // its kills don't drop anything, so bombs can't chain
+    this.dropCd = POWERUP.cooldown; // its kills don't drop anything, so bombs can't chain (a due weapon upgrade still comes)
     for (const b of this.enemyBullets) {
       b.dead = true;
       this.sparks(b.x, b.z, COLORS.enemyBullet);
     }
-    this.ring(x, z, POWERUP_COLORS.bomb, POWERUP.bombRadius, 0.9, POWERUP.bombDamage);
+    this.ring(x, z, color, POWERUP.bombRadius, 0.9, POWERUP.bombDamage, scored);
     this.blastLight = { x, z, power: 90 };
-    this.sound('explosionBig', x);
     this.addTrauma(0.6);
   }
 
@@ -774,14 +796,14 @@ export class World {
     }
   }
 
-  private damageEnemy(e: Enemy, amount: number) {
+  private damageEnemy(e: Enemy, amount: number, scored = true) {
     e.hp -= amount;
     e.flash = 0.07;
     if (e.hp > 0) this.sound('hit', e.x);
     if (e.hp <= 0 && !e.dead && e.dying <= 0) {
       const stats = ENEMIES[e.kind];
       // Blasts can still kill enemies after the game ended, but the final score is settled.
-      if (this.state === 'playing') this.score += stats.score;
+      if (scored && this.state === 'playing') this.score += stats.score;
       if (stats.deathTime > 0) {
         e.dying = stats.deathTime;
         e.popCd = 0;
@@ -914,8 +936,8 @@ export class World {
     if (power >= this.blastLight.power * 0.5) this.blastLight = { x, z, power };
   }
 
-  private ring(x: number, z: number, color: number, radius: number, life: number, damage = 0) {
-    this.rings.push({ x, z, life, maxLife: life, radius, color, damage, hits: [], dead: false });
+  private ring(x: number, z: number, color: number, radius: number, life: number, damage = 0, scored = true) {
+    this.rings.push({ x, z, life, maxLife: life, radius, color, damage, scored, hits: [], dead: false });
   }
 
   /** Damaging shockwaves hurt every enemy the wavefront has reached (but never the player). */
@@ -927,7 +949,7 @@ export class World {
       if (d <= reach) {
         r.hits.push(e);
         this.sparks(e.x, e.z, this.enemyColor(e.kind));
-        this.damageEnemy(e, r.damage);
+        this.damageEnemy(e, r.damage, r.scored);
       }
     }
   }

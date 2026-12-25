@@ -319,6 +319,10 @@ class Sfx {
         noise({ color: 'brown', filter: 'lowpass', f0: 2000, f1: 100, dur: 0.8, gain: 0.6, drive: 3, wet: 0.35 });
         tone({ wave: 'sine', f0: 523, f1: 500, dur: 0.9, gain: 0.05, wet: 0.5 });
         tone({ wave: 'sine', f0: 741, f1: 715, dur: 0.7, gain: 0.035, wet: 0.5 });
+        // Falling notes, the opposite of the power-up's rising ones: something was lost.
+        [523, 415, 311, 208].forEach((f, i) =>
+          tone({ wave: 'triangle', f0: f, f1: f * 0.97, dur: 0.3, gain: 0.1, delay: 0.15 + i * 0.12, detune: 8, wet: 0.35 }),
+        );
         break;
       case 'gameOver':
         // Slow, dark falling drone instead of a jingle.

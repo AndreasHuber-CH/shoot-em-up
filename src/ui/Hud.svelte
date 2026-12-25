@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { WEAPON_LEVELS } from '../game/config';
+  import { COLORS, POWERUP_COLORS, WEAPON_LEVELS } from '../game/config';
   import { i18n, keys, t } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
   import { THEMES } from '../game/themes';
@@ -19,6 +19,8 @@
   const { world, input }: Props = $props();
 
   const fmt = (n: number) => n.toString().padStart(7, '0');
+
+  const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
   const T = $derived(t());
   /** "Move: WASD" with the colon spacing of the current language. */
@@ -95,7 +97,20 @@
   {#if ui.state === 'playing' && ui.pickupCount > 0}
     <!-- Re-created on every pickup, which restarts its animation. -->
     {#key ui.pickupCount}
-      <div class="pickup">{T.pickup[ui.lastPickup]}</div>
+      <div class="pickup" style:--glow={css(POWERUP_COLORS[ui.lastPickup])}>{T.pickup[ui.lastPickup]}</div>
+    {/key}
+  {/if}
+
+  {#if ui.state === 'playing' && ui.livesLost > 0}
+    <!-- Re-created on every lost life, which restarts its animations. -->
+    {#key ui.livesLost}
+      <div class="life-lost" style:color={css(COLORS.lifeLost)}>
+        <div class="danger"></div>
+        <div class="life-lost-text">
+          <div>{T.lifeLost}</div>
+          <div class="ships"><span>{'▲'.repeat(Math.max(0, ui.lives))}</span><span class="gone">▲</span></div>
+        </div>
+      </div>
     {/key}
   {/if}
 
@@ -209,6 +224,11 @@
     font-size: 20px;
     font-weight: bold;
     letter-spacing: 0.2em;
+    color: #fff;
+    text-shadow:
+      0 0 3px #000,
+      0 0 8px var(--glow),
+      0 0 18px var(--glow);
     opacity: 0;
     animation: pickup 1.4s ease-out;
   }
@@ -228,6 +248,66 @@
     100% {
       opacity: 0;
       transform: translateY(-10px);
+    }
+  }
+
+  /* Red screen edge. As with all HUD animations, only opacity and transform may change. */
+  .danger {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 45%, currentColor 115%);
+    opacity: 0;
+    animation: danger 1.6s ease-out;
+    will-change: opacity;
+  }
+
+  @keyframes danger {
+    0% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  .life-lost-text {
+    position: absolute;
+    top: 40%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: clamp(28px, 7vmin, 48px);
+    font-weight: bold;
+    color: #fff;
+    text-shadow:
+      0 0 6px #ff1f3d,
+      0 0 20px #ff1f3d;
+    opacity: 0;
+    animation: pickup 1.8s ease-out;
+    will-change: transform, opacity;
+  }
+
+  .ships {
+    color: #35e8ff;
+    text-shadow: 0 0 8px currentColor;
+  }
+
+  .gone {
+    display: inline-block;
+    color: #ff1f3d;
+    opacity: 0.25;
+    animation: gone 1.2s ease-in;
+  }
+
+  @keyframes gone {
+    0%,
+    30% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0.25;
+      transform: scale(0.6);
     }
   }
 
