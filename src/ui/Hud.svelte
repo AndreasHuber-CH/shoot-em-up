@@ -5,6 +5,11 @@
   import { THEMES } from '../game/themes';
   import { ui } from '../game/ui.svelte';
   import { SKIP_LEVEL_ENABLED, type World } from '../game/world';
+  import type { Player } from '../game/players.svelte';
+  import Leaderboard from './Leaderboard.svelte';
+  import PlayerForm from './PlayerForm.svelte';
+  import PlayerPicker from './PlayerPicker.svelte';
+  import { press } from './press';
   import Settings from './Settings.svelte';
 
   interface Props {
@@ -30,18 +35,26 @@
     ].join('  ·  '),
   );
 
-  /**
-   * On-screen buttons act like their key, and stop the touch from also reaching
-   * the game (where it would count as a tap / start a drag).
-   */
-  function tapKey(code: string) {
-    return (e: PointerEvent) => {
-      e.stopPropagation();
-      e.preventDefault();
-      input.press(code);
-    };
+  /** On-screen buttons that act like their key. */
+  const tapKey = (code: string) => press(() => input.press(code));
+
+  /** Dialog on top of the menu or game over screen. */
+  let dialog = $state<{ kind: 'player'; player?: Player } | { kind: 'scores' } | null>(null);
+  const closeDialog = () => (dialog = null);
+  const editPlayer = (player?: Player) => (dialog = { kind: 'player', player });
+  $effect(() => {
+    world.dialogOpen = dialog !== null;
+  });
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (dialog?.kind === 'scores' && ['Escape', 'Enter', 'Space'].includes(e.code)) {
+      input.consume(e.code); // so it doesn't also start the game
+      closeDialog();
+    }
   }
 </script>
+
+<svelte:window onkeydown={onKeyDown} />
 
 <div class="hud">
   {#if ui.state === 'playing' || ui.state === 'paused'}
@@ -89,7 +102,9 @@
   {#if ui.state === 'menu'}
     <div class="overlay">
       <h1>SHOOT 'EM UP</h1>
+      <PlayerPicker onedit={editPlayer} />
       <p class="blink">{ui.touch ? T.tapStart : T.pressStart}</p>
+      <button class="scores-btn" onpointerdown={press(() => (dialog = { kind: 'scores' }))}>🏆 {T.leaderboard}</button>
       <p class="help">{ui.touch ? T.touchHelp : help}</p>
       {#if SKIP_LEVEL_ENABLED && !ui.touch}
         <p class="help dev">{T.devSkip}</p>
@@ -111,9 +126,20 @@
   {:else if ui.state === 'gameover'}
     <div class="overlay">
       <h2>{T.gameOver}</h2>
-      <p>{T.level} {ui.level}</p>
-      <p class="score">{fmt(ui.score)}</p>
+      <p class="result">{T.level} {ui.level} · <span class="score">{fmt(ui.score)}</span></p>
+      <Leaderboard />
+      <PlayerPicker onedit={editPlayer} disabled={!ui.tapReady} />
       <p class="blink">{ui.touch ? T.tapRestart : T.pressRestart}</p>
+    </div>
+  {/if}
+
+  {#if dialog?.kind === 'player'}
+    <PlayerForm player={dialog.player} {input} onclose={closeDialog} />
+  {:else if dialog?.kind === 'scores'}
+    <div class="overlay scores" role="dialog" tabindex="-1" onpointerdown={press(closeDialog)}>
+      <h2>{T.leaderboard}</h2>
+      <Leaderboard />
+      <button class="btn" onpointerdown={press(closeDialog)}>{T.back}</button>
     </div>
   {/if}
 </div>
@@ -272,8 +298,30 @@
     opacity: 0.75;
   }
 
+  .result {
+    margin: 0 0 10px;
+  }
+
+  .scores {
+    pointer-events: auto;
+    background: rgba(5, 4, 12, 0.88);
+  }
+
+  .scores .btn {
+    margin-top: 20px;
+  }
+
+  .scores-btn {
+    margin-top: 10px;
+    padding: 8px 16px;
+    font-size: 15px;
+    background: rgba(53, 232, 255, 0.12);
+    border: 1px solid rgba(53, 232, 255, 0.6);
+    border-radius: 6px;
+  }
+
   .score {
-    font-size: 28px;
+    font-size: 26px;
     font-weight: bold;
   }
 

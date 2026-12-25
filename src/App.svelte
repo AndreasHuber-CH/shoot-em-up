@@ -1,10 +1,11 @@
 <script lang="ts">
   import { Canvas } from '@threlte/core';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { music } from './audio/music';
   import { sfx } from './audio/sfx';
   import { Input } from './game/input';
   import { i18n, toggleLang } from './game/i18n.svelte';
+  import { recordScore } from './game/players.svelte';
   import { saveSettings, settings, ui, volumeGain } from './game/ui.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
@@ -44,6 +45,10 @@
 
   $effect(() => {
     document.documentElement.lang = i18n.lang;
+  });
+
+  $effect(() => {
+    if (ui.state === 'gameover') untrack(() => recordScore(ui.score, ui.level));
   });
 
   $effect(() => {

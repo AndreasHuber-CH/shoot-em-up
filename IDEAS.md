@@ -65,13 +65,12 @@ The basic power-up drops are in (weapon levels, shield, bomb, extra life; number
 
 ## 4. Scoring and replay value
 
-- **High score saved in the browser** (S): keep it in `localStorage` and show it on the menu and game over screens.
 - **Score multiplier / combo** (S): kills without getting hit raise a multiplier, and a hit resets it. This rewards aggressive play.
 - **Chain bonus** (S): extra points for enemies killed by a heavy's shockwave.
 - **Grazing** (S): bonus points for bullets that pass very close to the hitbox. Fits naturally with focus mode.
 - **Medals / collectibles** (S): dropped score items whose value grows as you keep collecting them without missing.
 - **End-of-level summary** (S): accuracy, kills, damage taken, bonus points.
-- **Online leaderboard** (L): needs a small backend. Supabase, Firebase or a tiny server would all work.
+- **Online leaderboard** (L): the current one only covers a single device. Needs a small backend. Supabase, Firebase or a tiny server would all work.
 
 ## 5. Audio
 
@@ -127,7 +126,7 @@ Larger changes that each give the game a distinct identity:
 3. A boss at the end of each world
 
 **"Make it a real game"**
-1. Score popups and a high score
+1. Score popups
 2. Scripted levels
 3. A boss at the end of level 1
 

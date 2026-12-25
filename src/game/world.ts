@@ -173,6 +173,8 @@ export class World {
   state: GameState = 'menu';
   /** Settings menu shown on top of the pause screen. Its own keys are handled by the HUD. */
   settingsOpen = false;
+  /** A dialog of the HUD is open on the menu or game over screen, so keys must not start a game. */
+  dialogOpen = false;
   /** Seconds since `state` last changed. */
   private stateAge = 0;
   private lastState: GameState = 'menu';
@@ -216,6 +218,11 @@ export class World {
 
   get level() {
     return 1 + Math.floor(this.elapsed / WORLD.secondsPerLevel);
+  }
+
+  /** Whether taps count yet on the menu or game over screen; see TAP_RESTART_DELAY. */
+  get tapReady() {
+    return this.state === 'menu' || this.stateAge > TAP_RESTART_DELAY;
   }
 
   /** Which themed world we're in (one per level, cycling). The menu shows the first world. */
@@ -294,8 +301,8 @@ export class World {
     this.stateAge += dt;
 
     if (this.state === 'menu' || this.state === 'gameover') {
-      const tapOk = this.state === 'menu' || this.stateAge > TAP_RESTART_DELAY;
-      if (input.wasPressed('Space', 'Enter') || (tapOk && input.wasPressed('Tap'))) this.start();
+      const start = input.wasPressed('Space', 'Enter') || (this.tapReady && input.wasPressed('Tap'));
+      if (start && !this.dialogOpen) this.start();
     } else if (input.wasPressed('KeyP') || (!this.settingsOpen && input.wasPressed('Escape'))) {
       this.state = this.state === 'paused' ? 'playing' : 'paused';
       this.settingsOpen = false;
@@ -773,7 +780,8 @@ export class World {
     if (e.hp > 0) this.sound('hit', e.x);
     if (e.hp <= 0 && !e.dead && e.dying <= 0) {
       const stats = ENEMIES[e.kind];
-      this.score += stats.score;
+      // Blasts can still kill enemies after the game ended, but the final score is settled.
+      if (this.state === 'playing') this.score += stats.score;
       if (stats.deathTime > 0) {
         e.dying = stats.deathTime;
         e.popCd = 0;

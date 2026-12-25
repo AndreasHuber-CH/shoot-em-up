@@ -11,6 +11,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 - Power-ups dropped by enemies: weapon upgrades (twin shot up to a wide spread), a shield that absorbs one hit, a bomb that clears the screen, and extra lives. Losing a life costs one weapon level.
 - Bloom glow, muzzle flashes, bullet and engine trails, screen shake, debris and scorch marks.
 - Synthesized sound effects and a generated synthwave soundtrack that changes with each world.
+- Several players can share a device, each with a name and an avatar, and compete on a top-10 leaderboard. It is stored in the browser only. Scores from before a change to the gameplay are grayed out and rank below newer ones.
 - English, French and German.
 - A settings menu with volume controls; settings are remembered in the browser.
 
