@@ -5,7 +5,7 @@
   import { THEMES } from '../game/themes';
   import { ui } from '../game/ui.svelte';
   import { SKIP_LEVEL_ENABLED, type World } from '../game/world';
-  import { currentPlayer, leaderboard, type Player } from '../game/players.svelte';
+  import { currentPlayer, leaderboard, players, selectPlayer, type Player } from '../game/players.svelte';
   import Leaderboard from './Leaderboard.svelte';
   import PlayerForm from './PlayerForm.svelte';
   import PlayerPicker from './PlayerPicker.svelte';
@@ -65,10 +65,20 @@
     world.dialogOpen = dialog !== null;
   });
 
+  /** Select the next (1) or previous (-1) player, starting over at the end. */
+  function switchPlayer(step: number) {
+    const { list } = players;
+    const i = list.findIndex((p) => p.id === player.id);
+    selectPlayer(list[(i + step + list.length) % list.length].id);
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     if (dialog?.kind === 'scores' && ['Escape', 'Enter', 'Space'].includes(e.code)) {
       input.consume(e.code); // so it doesn't also start the game
       closeDialog();
+    } else if (ui.state === 'menu' && ui.menuReady && !dialog) {
+      if (e.code === 'ArrowLeft') switchPlayer(-1);
+      if (e.code === 'ArrowRight') switchPlayer(1);
     } else if (ui.state === 'paused' && !ui.settingsOpen) {
       if (e.key.toLowerCase() === 'q') confirmEnd = true;
       else if (confirmEnd && e.code === 'Enter') {
@@ -142,7 +152,7 @@
     <!-- Inert at first, so a double tap on the button that led here doesn't press anything. -->
     <div class="overlay" inert={!ui.menuReady}>
       <h1>SHOOT 'EM UP</h1>
-      <p class="who">{T.whoPlays}</p>
+      <p class="who">{T.whoPlays}{!ui.touch && players.list.length > 1 ? '  ← →' : ''}</p>
       <PlayerPicker onedit={editPlayer} />
       <button class="btn play" onpointerdown={noFocus} onclick={() => input.press('Enter')}>
         <span class="play-label">▶ {T.play}</span>
@@ -435,6 +445,7 @@
   }
 
   .who {
+    white-space: pre-wrap; /* keeps the double space before the arrows */
     margin: 0 0 4px;
     font-size: 16px;
     opacity: 0.8;
