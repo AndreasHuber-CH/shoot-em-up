@@ -1,3 +1,4 @@
+import type { PowerUpKind } from './config';
 import type { GameState } from './world';
 
 /** Reactive mirror of the values the HTML HUD shows. Synced from the World every frame. */
@@ -7,6 +8,11 @@ export const ui = $state({
   lives: 0,
   level: 1,
   themeIndex: 0,
+  /** Index into WEAPON_LEVELS. */
+  weapon: 0,
+  lastPickup: 'weapon' as PowerUpKind,
+  /** Pickups this game; a change means "show the message for lastPickup". */
+  pickupCount: 0,
   settingsOpen: false,
   /** Show touch controls and texts. Starts from the device type, then follows the last input used. */
   touch: typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches,

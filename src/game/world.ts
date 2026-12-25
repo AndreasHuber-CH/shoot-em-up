@@ -3,9 +3,16 @@ import {
   ENEMIES,
   ENEMY_BULLET,
   FIELD,
+  HEAVY_FIRE,
   PLAYER,
+  POWERUP,
+  POWERUP_COLORS,
+  POWERUP_WEIGHTS,
+  SCALING,
+  WEAPON_LEVELS,
   WORLD,
   type EnemyKind,
+  type PowerUpKind,
 } from './config';
 import type { SoundType } from '../audio/sfx';
 import type { Input } from './input';
@@ -27,6 +34,10 @@ export interface Player {
   /** Finger movement the ship still has to follow (world units); see updatePlayer. */
   dragX: number;
   dragZ: number;
+  /** Index into WEAPON_LEVELS. */
+  weapon: number;
+  /** Absorbs the next hit. */
+  shield: boolean;
 }
 
 /** World units the ship moves per play-area width of finger movement (≈ 1:1 on screen). */
@@ -58,6 +69,15 @@ export interface Bullet {
   z: number;
   vx: number;
   vz: number;
+  dead: boolean;
+}
+
+/** A pickup drifting down the screen. */
+export interface PowerUp {
+  kind: PowerUpKind;
+  x: number;
+  z: number;
+  t: number;
   dead: boolean;
 }
 
@@ -129,7 +149,7 @@ export interface Scorch {
   dead: boolean;
 }
 
-/** Kills drones and weavers outright, takes a big chunk out of another heavy. */
+/** Kills drones and weavers outright, takes a big chunk out of another heavy. Scales with enemy health. */
 const HEAVY_BLAST_DAMAGE = 6;
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
@@ -163,6 +183,10 @@ export class World {
   enemies: Enemy[] = [];
   playerBullets: Bullet[] = [];
   enemyBullets: Bullet[] = [];
+  powerUps: PowerUp[] = [];
+  /** The latest pickup and how many there were this game, for the HUD message. */
+  lastPickup: PowerUpKind = 'weapon';
+  pickupCount = 0;
   particles: Particle[] = [];
   rings: Ring[] = [];
   debris: Debris[] = [];
@@ -177,6 +201,10 @@ export class World {
   sounds: { type: SoundType; x: number }[] = [];
 
   private spawnTimer = 0;
+  /** Seconds until another power-up may drop. */
+  private dropCd = 0;
+  /** Seconds until any heavy may fire again. */
+  private heavyFireCd = 0;
   /** Fractional particles carried over between frames for the engine trail. */
   private trailAcc = 0;
 
@@ -201,18 +229,32 @@ export class World {
     return 1 + this.elapsed / 60;
   }
 
+  /** Enemy health at the current level, relative to level 1. */
+  private get hpScale() {
+    return 1 + (this.level - 1) * SCALING.hpPerLevel;
+  }
+
+  private get enemyBulletSpeed() {
+    const scale = 1 + (this.level - 1) * SCALING.bulletSpeedPerLevel;
+    return ENEMY_BULLET.speed * Math.min(SCALING.bulletSpeedMax, scale);
+  }
+
   start() {
     this.state = 'playing';
     this.score = 0;
     this.lives = PLAYER.lives;
     this.elapsed = 0;
     this.spawnTimer = 1;
+    this.heavyFireCd = 0;
     this.trauma = 0;
     this.player = this.freshPlayer();
     this.player.invuln = 1;
     this.enemies.length = 0;
     this.playerBullets.length = 0;
     this.enemyBullets.length = 0;
+    this.powerUps.length = 0;
+    this.pickupCount = 0;
+    this.dropCd = POWERUP.cooldown;
     this.sound('start');
   }
 
@@ -273,6 +315,7 @@ export class World {
 
     this.updateEnemies(dt);
     this.updateBullets(dt);
+    this.updatePowerUps(dt);
     if (this.state === 'playing') this.handleCollisions();
     this.updateParticles(dt);
     this.updateEffects(dt);
@@ -280,6 +323,7 @@ export class World {
     compact(this.enemies);
     compact(this.playerBullets);
     compact(this.enemyBullets);
+    compact(this.powerUps);
     compact(this.particles);
     compact(this.rings);
     compact(this.debris);
@@ -291,7 +335,20 @@ export class World {
   // ---------------------------------------------------------------- player
 
   private freshPlayer(): Player {
-    return { x: 0, z: 5, vx: 0, bank: 0, thrust: 0, fireCd: 0, invuln: 0, muzzle: 0, dragX: 0, dragZ: 0 };
+    return {
+      x: 0,
+      z: 5,
+      vx: 0,
+      bank: 0,
+      thrust: 0,
+      fireCd: 0,
+      invuln: 0,
+      muzzle: 0,
+      dragX: 0,
+      dragZ: 0,
+      weapon: 0,
+      shield: false,
+    };
   }
 
   private updatePlayer(dt: number) {
@@ -343,15 +400,16 @@ export class World {
     p.muzzle = Math.max(0, p.muzzle - dt);
     p.fireCd -= dt;
     if (this.input.fire && p.fireCd <= 0) {
-      p.fireCd = PLAYER.fireInterval;
+      const weapon = WEAPON_LEVELS[p.weapon];
+      p.fireCd = weapon.interval;
       p.muzzle = 0.05;
       this.sound('playerShot', p.x);
-      for (const side of [-1, 1]) {
+      for (const shot of weapon.shots) {
         this.playerBullets.push({
-          x: p.x + side * PLAYER.gunOffsetX,
+          x: p.x + shot.x,
           z: p.z - 0.8,
-          vx: 0,
-          vz: -PLAYER.bulletSpeed,
+          vx: Math.sin(shot.angle) * PLAYER.bulletSpeed,
+          vz: -Math.cos(shot.angle) * PLAYER.bulletSpeed,
           dead: false,
         });
       }
@@ -389,7 +447,17 @@ export class World {
   private hitPlayer() {
     const p = this.player;
     if (p.invuln > 0) return;
+    if (p.shield) {
+      p.shield = false;
+      p.invuln = POWERUP.shieldInvulnTime;
+      this.ring(p.x, p.z, POWERUP_COLORS.shield, 3.5, 0.35);
+      this.explode(p.x, p.z, POWERUP_COLORS.shield, 20, 10);
+      this.sound('shieldBreak', p.x);
+      this.addTrauma(0.3);
+      return;
+    }
     this.lives--;
+    p.weapon = Math.max(0, p.weapon - 1);
     this.blast(p.x, p.z, COLORS.player, 1.5, true);
     this.sound('playerHit', p.x);
     this.addTrauma(0.6);
@@ -405,6 +473,94 @@ export class World {
     }
   }
 
+  // ------------------------------------------------------------- power-ups
+
+  /** Whether picking this up now would do anything (otherwise it's only worth points). */
+  private isUseful(kind: PowerUpKind) {
+    switch (kind) {
+      case 'weapon':
+        return this.player.weapon < WEAPON_LEVELS.length - 1;
+      case 'shield':
+        return !this.player.shield;
+      case 'life':
+        return this.lives < POWERUP.maxLives;
+      case 'bomb':
+        return true;
+    }
+  }
+
+  /** Called when an enemy is destroyed: sometimes it leaves a power-up behind. */
+  private maybeDrop(e: Enemy) {
+    if (this.state !== 'playing' || this.dropCd > 0) return;
+    if (Math.random() >= ENEMIES[e.kind].dropChance) return;
+
+    const kinds = (Object.keys(POWERUP_WEIGHTS) as PowerUpKind[]).filter((k) => this.isUseful(k));
+    let r = Math.random() * kinds.reduce((sum, k) => sum + POWERUP_WEIGHTS[k], 0);
+    const kind = kinds.find((k) => (r -= POWERUP_WEIGHTS[k]) <= 0) ?? 'bomb';
+
+    this.dropCd = POWERUP.cooldown;
+    // Weavers can die outside the player's reach, so keep the drop inside the field.
+    const x = Math.max(-FIELD.halfWidth, Math.min(FIELD.halfWidth, e.x));
+    this.powerUps.push({ kind, x, z: e.z, t: 0, dead: false });
+  }
+
+  private updatePowerUps(dt: number) {
+    this.dropCd -= dt;
+    const p = this.player;
+    const reach = PLAYER.radius + POWERUP.radius;
+    for (const u of this.powerUps) {
+      u.t += dt;
+      u.z += POWERUP.fallSpeed * dt;
+      if (u.z > FIELD.despawnZ) u.dead = true;
+      else if (this.state === 'playing' && Math.hypot(u.x - p.x, u.z - p.z) < reach) {
+        u.dead = true;
+        this.collect(u);
+      }
+    }
+  }
+
+  private collect(u: PowerUp) {
+    const p = this.player;
+    this.lastPickup = u.kind;
+    this.pickupCount++;
+    this.sound('powerUp', u.x);
+    this.ring(p.x, p.z, POWERUP_COLORS[u.kind], 2.5, 0.3);
+    this.explode(u.x, u.z, POWERUP_COLORS[u.kind], 12, 7);
+
+    if (!this.isUseful(u.kind)) {
+      this.score += POWERUP.bonusScore;
+      return;
+    }
+    switch (u.kind) {
+      case 'weapon':
+        p.weapon++;
+        break;
+      case 'shield':
+        p.shield = true;
+        break;
+      case 'life':
+        this.lives++;
+        break;
+      case 'bomb':
+        this.detonateBomb();
+        break;
+    }
+  }
+
+  /** Wipes out all enemy bullets at once, and the enemies as the shockwave reaches them. */
+  private detonateBomb() {
+    const { x, z } = this.player;
+    this.dropCd = POWERUP.cooldown; // its kills don't drop anything, so bombs can't chain
+    for (const b of this.enemyBullets) {
+      b.dead = true;
+      this.sparks(b.x, b.z, COLORS.enemyBullet);
+    }
+    this.ring(x, z, POWERUP_COLORS.bomb, POWERUP.bombRadius, 0.9, POWERUP.bombDamage);
+    this.blastLight = { x, z, power: 90 };
+    this.sound('explosionBig', x);
+    this.addTrauma(0.6);
+  }
+
   // --------------------------------------------------------------- enemies
 
   private spawnEnemy(kind: EnemyKind, x: number, z: number, phase = 0) {
@@ -415,8 +571,8 @@ export class World {
       baseX: x,
       phase,
       t: 0,
-      hp: ENEMIES[kind].hp,
-      fireCd: rand(0.8, 2),
+      hp: Math.round(ENEMIES[kind].hp * this.hpScale),
+      fireCd: kind === 'heavy' ? HEAVY_FIRE.firstDelay : rand(0.8, 2),
       flash: 0,
       dying: 0,
       popCd: 0,
@@ -479,6 +635,7 @@ export class World {
   private updateEnemies(dt: number) {
     const canFire = this.state === 'playing';
     const aggression = Math.sqrt(this.difficulty);
+    this.heavyFireCd -= dt;
 
     for (const e of this.enemies) {
       const stats = ENEMIES[e.kind];
@@ -504,16 +661,21 @@ export class World {
           break;
       }
 
-      // Only shoot while on screen and in front of the player.
-      const onScreen = e.z > -24 && e.z < this.player.z - 2;
-      if (canFire && onScreen && e.kind !== 'drone') {
-        e.fireCd -= dt * aggression;
-        if (e.fireCd <= 0) {
-          if (e.kind === 'weaver') {
+      // Only shoot while well in view and in front of the player.
+      const startZ = e.kind === 'heavy' ? HEAVY_FIRE.startZ : -24;
+      const inRange = e.z > startZ && e.z < this.player.z - 2;
+      if (canFire && inRange) {
+        if (e.kind === 'weaver') {
+          e.fireCd -= dt * aggression;
+          if (e.fireCd <= 0) {
             e.fireCd = rand(1.6, 2.6);
             this.fireAimed(e.x, e.z);
-          } else {
-            e.fireCd = rand(1.4, 2);
+          }
+        } else if (e.kind === 'heavy') {
+          e.fireCd -= dt * Math.min(aggression, HEAVY_FIRE.maxAggression);
+          if (e.fireCd <= 0 && this.heavyFireCd <= 0) {
+            e.fireCd = rand(...HEAVY_FIRE.interval);
+            this.heavyFireCd = HEAVY_FIRE.gap;
             this.fireSpread(e.x, e.z, 5, 0.22);
           }
         }
@@ -548,10 +710,11 @@ export class World {
 
     if (e.dying <= 0) {
       e.dead = true;
-      this.blast(e.x, e.z, this.enemyColor(e.kind), 2.6, true, HEAVY_BLAST_DAMAGE);
+      this.blast(e.x, e.z, this.enemyColor(e.kind), 2.6, true, HEAVY_BLAST_DAMAGE * this.hpScale);
       this.sound('explosionBig', e.x);
       this.ring(e.x, e.z, 0xffffff, 9, 0.6); // second, wider ring
       this.addTrauma(0.45);
+      this.maybeDrop(e);
     }
   }
 
@@ -559,13 +722,14 @@ export class World {
     const dx = this.player.x - x;
     const dz = this.player.z - z;
     const len = Math.hypot(dx, dz) || 1;
+    const speed = this.enemyBulletSpeed;
     this.muzzleFlash(x, z, 1.4);
     this.sound('enemyShot', x);
     this.enemyBullets.push({
       x,
       z,
-      vx: (dx / len) * ENEMY_BULLET.speed,
-      vz: (dz / len) * ENEMY_BULLET.speed,
+      vx: (dx / len) * speed,
+      vz: (dz / len) * speed,
       dead: false,
     });
   }
@@ -573,13 +737,14 @@ export class World {
   private fireSpread(x: number, z: number, count: number, step: number) {
     this.muzzleFlash(x, z + 1.5, 2.4);
     this.sound('spreadShot', x);
+    const speed = this.enemyBulletSpeed * 0.8;
     for (let i = 0; i < count; i++) {
       const a = (i - (count - 1) / 2) * step;
       this.enemyBullets.push({
         x,
         z: z + 1.5,
-        vx: Math.sin(a) * ENEMY_BULLET.speed * 0.8,
-        vz: Math.cos(a) * ENEMY_BULLET.speed * 0.8,
+        vx: Math.sin(a) * speed,
+        vz: Math.cos(a) * speed,
         dead: false,
       });
     }
@@ -599,6 +764,7 @@ export class World {
         e.dead = true;
         this.blast(e.x, e.z, this.enemyColor(e.kind), e.kind === 'weaver' ? 1.3 : 1);
         this.sound('explosionSmall', e.x);
+        this.maybeDrop(e);
       }
     }
   }
@@ -606,11 +772,12 @@ export class World {
   // --------------------------------------------------------------- bullets
 
   private updateBullets(dt: number) {
-    for (const b of this.playerBullets) {
-      b.z += b.vz * dt;
-      if (b.z < FIELD.bulletMinZ) b.dead = true;
-    }
     const limitX = FIELD.halfWidth + 6;
+    for (const b of this.playerBullets) {
+      b.x += b.vx * dt;
+      b.z += b.vz * dt;
+      if (b.z < FIELD.bulletMinZ || Math.abs(b.x) > limitX) b.dead = true;
+    }
     for (const b of this.enemyBullets) {
       b.x += b.vx * dt;
       b.z += b.vz * dt;
@@ -649,7 +816,7 @@ export class World {
       if (e.dead || e.dying > 0) continue;
       const r = PLAYER.radius + ENEMIES[e.kind].radius * 0.8;
       if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 < r * r && p.invuln <= 0) {
-        this.damageEnemy(e, e.kind === 'heavy' ? 4 : 99);
+        this.damageEnemy(e, e.kind === 'heavy' ? 4 : e.hp);
         this.hitPlayer();
         if (this.state !== 'playing') return;
       }

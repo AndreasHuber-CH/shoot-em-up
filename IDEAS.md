@@ -42,11 +42,8 @@ The six themed worlds are in (`src/game/themes.ts`): each level has its own look
 
 The usual next layer of depth for a shooter.
 
-- **Power-up drops** (M): enemies sometimes drop pickups. Classic set:
-  - Weapon level: twin shot → triple → spread → wide spread
-  - Shield: absorbs one hit
-  - Bomb: clears the screen of enemies and enemy bullets
-  - Extra life (rare)
+The basic power-up drops are in (weapon levels, shield, bomb, extra life; numbers in `src/game/config.ts`). What's still open:
+
 - **Weapon types** (M): switch between styles, for example a laser beam, homing missiles and a wide spread shot. Each changes how you play.
 - **Charge shot** (S): hold fire longer for a big piercing shot.
 - **Smart bomb button** (S): a limited number of bombs, a classic panic button. B is taken by the bloom toggle, so use X or Shift. It could reuse the damaging shockwave from the heavy's explosion.
@@ -130,11 +127,9 @@ Larger changes that each give the game a distinct identity:
 3. A boss at the end of each world
 
 **"Make it a real game"**
-1. Power-ups and weapon levels
-2. Score popups and a high score
-3. Scripted levels
-4. A boss at the end of level 1
-5. Settings menu
+1. Score popups and a high score
+2. Scripted levels
+3. A boss at the end of level 1
 
 **"Make it deep"**
 1. Focus mode and visible hitbox

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { WEAPON_LEVELS } from '../game/config';
   import { i18n, keys, t } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
   import { THEMES } from '../game/themes';
@@ -48,6 +49,11 @@
       <div>
         <div class="label">{T.score}</div>
         <div class="value">{fmt(ui.score)}</div>
+        <div class="weapon" role="img" aria-label={`${T.weapon} ${ui.weapon + 1}`}>
+          {#each WEAPON_LEVELS as _, i (i)}
+            <span class={{ on: i <= ui.weapon }}></span>
+          {/each}
+        </div>
       </div>
       <div class="center">
         <div class="label">{T.level}</div>
@@ -70,6 +76,13 @@
         <div class="banner-level">{T.level} {ui.level}</div>
         <div class="banner-world">{THEMES[ui.themeIndex].name[i18n.lang]}</div>
       </div>
+    {/key}
+  {/if}
+
+  {#if ui.state === 'playing' && ui.pickupCount > 0}
+    <!-- Re-created on every pickup, which restarts its animation. -->
+    {#key ui.pickupCount}
+      <div class="pickup">{T.pickup[ui.lastPickup]}</div>
     {/key}
   {/if}
 
@@ -98,6 +111,7 @@
   {:else if ui.state === 'gameover'}
     <div class="overlay">
       <h2>{T.gameOver}</h2>
+      <p>{T.level} {ui.level}</p>
       <p class="score">{fmt(ui.score)}</p>
       <p class="blink">{ui.touch ? T.tapRestart : T.pressRestart}</p>
     </div>
@@ -140,6 +154,55 @@
 
   .lives {
     color: #35e8ff;
+  }
+
+  .weapon {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .weapon span {
+    width: 16px;
+    height: 5px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .weapon .on {
+    background: #fff27a;
+    box-shadow: 0 0 6px rgba(255, 242, 122, 0.7);
+  }
+
+  .pickup {
+    position: absolute;
+    top: 16%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 0.2em;
+    opacity: 0;
+    animation: pickup 1.4s ease-out;
+  }
+
+  @keyframes pickup {
+    0% {
+      opacity: 0;
+      transform: scale(1.4);
+    }
+    15% {
+      opacity: 1;
+      transform: none;
+    }
+    65% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
   }
 
   .overlay {

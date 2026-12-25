@@ -3,6 +3,8 @@
  * Press L in the game to switch; the choice is remembered in this browser.
  */
 
+import type { PowerUpKind } from './config';
+
 export type Lang = 'en' | 'fr' | 'de';
 export const LANGS: Lang[] = ['en', 'fr', 'de'];
 
@@ -28,6 +30,8 @@ const STRINGS = {
     score: 'SCORE',
     level: 'LEVEL',
     lives: 'LIVES',
+    weapon: 'Weapon level',
+    pickup: { weapon: 'WEAPON UP', shield: 'SHIELD', bomb: 'BOMB', life: 'EXTRA LIFE' },
     pressStart: 'Press SPACE to start',
     move: 'Move',
     arrows: 'Arrows',
@@ -64,6 +68,8 @@ const STRINGS = {
     score: 'SCORE',
     level: 'NIVEAU',
     lives: 'VIES',
+    weapon: 'Niveau de l’arme',
+    pickup: { weapon: 'ARME AMÉLIORÉE', shield: 'BOUCLIER', bomb: 'BOMBE', life: 'VIE BONUS' },
     pressStart: 'Appuyez sur ESPACE pour jouer',
     move: 'Déplacer',
     arrows: 'Flèches',
@@ -100,6 +106,8 @@ const STRINGS = {
     score: 'PUNKTE',
     level: 'LEVEL',
     lives: 'LEBEN',
+    weapon: 'Waffenstufe',
+    pickup: { weapon: 'WAFFE VERBESSERT', shield: 'SCHILD', bomb: 'BOMBE', life: 'EXTRALEBEN' },
     pressStart: 'LEERTASTE drücken zum Starten',
     move: 'Bewegen',
     arrows: 'Pfeiltasten',
@@ -117,7 +125,7 @@ const STRINGS = {
     pressRestart: 'LEERTASTE drücken für ein neues Spiel',
     colon: ': ',
   },
-} satisfies Record<Lang, Record<string, string>>;
+} satisfies Record<Lang, Record<string, string | Record<PowerUpKind, string>>>;
 
 function initialLang(): Lang {
   try {

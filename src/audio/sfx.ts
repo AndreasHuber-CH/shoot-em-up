@@ -27,6 +27,8 @@ export type SoundType =
   | 'gameOver'
   | 'start'
   | 'levelUp'
+  | 'powerUp'
+  | 'shieldBreak'
   | 'pause';
 
 /** How many copies of a sound may start within `window` seconds. */
@@ -353,6 +355,35 @@ class Sfx {
             wet: 0.6,
           });
         }
+        break;
+      case 'powerUp':
+        // Quick rising arpeggio.
+        [523, 659, 784, 1047].forEach((f, i) =>
+          tone({
+            wave: 'triangle',
+            f0: f,
+            f1: f,
+            dur: 0.22,
+            gain: 0.08,
+            delay: i * 0.055,
+            detune: 6,
+            wet: 0.35,
+          }),
+        );
+        break;
+      case 'shieldBreak':
+        // Energy field collapsing: a falling zap plus a glassy shatter.
+        tone({
+          wave: 'sawtooth',
+          f0: 900,
+          f1: 120,
+          dur: 0.35,
+          gain: 0.09,
+          detune: 20,
+          filter: { type: 'lowpass', f0: 4000, f1: 400, q: 3 },
+          wet: 0.3,
+        });
+        noise({ filter: 'highpass', f0: 5000, f1: 2500, dur: 0.25, gain: 0.08, wet: 0.4 });
         break;
       case 'pause':
         tone({ wave: 'sine', f0: 660, f1: 440, dur: 0.14, gain: 0.08, wet: 0.3 });

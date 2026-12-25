@@ -3,7 +3,7 @@
   import * as THREE from 'three';
   import { music } from '../audio/music';
   import { sfx } from '../audio/sfx';
-  import { COLORS, ENEMIES, WORLD, type EnemyKind } from '../game/config';
+  import { COLORS, ENEMIES, WORLD, type EnemyKind, type PowerUpKind } from '../game/config';
   import { settings, ui } from '../game/ui.svelte';
   import {
     ringRadius,
@@ -11,6 +11,7 @@
     type Debris,
     type Enemy,
     type Particle,
+    type PowerUp,
     type Ring,
     type Scorch,
     type World,
@@ -22,6 +23,7 @@
   import Instances from './Instances.svelte';
   import { look } from './look';
   import PlayerShip from './PlayerShip.svelte';
+  import { powerUpTexture } from './powerups';
 
   let { world }: { world: World } = $props();
 
@@ -36,6 +38,9 @@
     ui.level = world.level;
     ui.themeIndex = world.themeIndex;
     ui.settingsOpen = world.settingsOpen;
+    ui.weapon = world.player.weapon;
+    ui.lastPickup = world.lastPickup;
+    ui.pickupCount = world.pickupCount;
   });
 
   // svelte-ignore state_referenced_locally
@@ -92,7 +97,7 @@
   const enemyLook: Record<EnemyKind, { geometry: THREE.BufferGeometry; max: number }> = {
     drone: { geometry: new THREE.OctahedronGeometry(0.85, 0), max: 120 },
     weaver: { geometry: new THREE.ConeGeometry(0.9, 2, 4), max: 40 },
-    heavy: { geometry: new THREE.CylinderGeometry(1.5, 1.9, 0.9, 6), max: 10 },
+    heavy: { geometry: new THREE.CylinderGeometry(1.5, 1.9, 0.9, 6), max: 30 },
   };
   const enemyMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -191,7 +196,10 @@
     }
   }
 
-  const writePlayerBullet = (b: Bullet, obj: THREE.Object3D) => obj.position.set(b.x, 0, b.z);
+  const writePlayerBullet = (b: Bullet, obj: THREE.Object3D) => {
+    obj.position.set(b.x, 0, b.z);
+    obj.rotation.set(0, Math.atan2(b.vx, b.vz), 0);
+  };
 
   let pulse = 0;
   useTask((dt) => (pulse += dt), { after: worldTask });
@@ -199,6 +207,26 @@
     obj.position.set(b.x, 0, b.z);
     obj.scale.setScalar(1 + Math.sin(pulse * 20 + b.x) * 0.15);
   };
+
+  // ---- power-ups: icon plates facing the camera
+
+  const powerUpGeo = new THREE.PlaneGeometry(2.2, 2.2);
+  const powerUpMats = (['weapon', 'shield', 'bomb', 'life'] satisfies PowerUpKind[]).map((kind) => ({
+    kind,
+    material: new THREE.MeshBasicMaterial({
+      map: powerUpTexture(kind),
+      color: new THREE.Color(1.25, 1.25, 1.25), // slight glow
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    }),
+  }));
+  const CAMERA_TILT = -Math.atan2(CAMERA_POS.y, CAMERA_POS.z - CAMERA_TARGET.z);
+  function writePowerUp(u: PowerUp, obj: THREE.Object3D) {
+    obj.position.set(u.x, 0.5, u.z);
+    obj.rotation.set(CAMERA_TILT, 0, Math.sin(u.t * 3) * 0.15);
+    obj.scale.setScalar(1 + Math.sin(u.t * 6) * 0.08);
+  }
 
   // ---- explosion effects
 
@@ -301,6 +329,16 @@
   />
 {/each}
 
+{#each powerUpMats as { kind, material } (kind)}
+  <Instances
+    geometry={powerUpGeo}
+    {material}
+    max={10}
+    items={() => world.powerUps.filter((u) => u.kind === kind)}
+    write={writePowerUp}
+  />
+{/each}
+
 <T.PointLight bind:ref={blastLight} color="#ffb070" intensity={0} distance={22} decay={1.5} />
 
 <Instances geometry={scorchGeo} material={scorchMat} max={80} items={() => world.scorches} write={writeScorch} />
@@ -325,7 +363,7 @@
 <Instances
   geometry={trailGeo}
   material={enemyTrailMat}
-  max={400}
+  max={800}
   items={() => world.enemyBullets}
   write={writeEnemyTrail}
 />
@@ -339,7 +377,7 @@
 <Instances
   geometry={enemyBulletGeo}
   material={enemyBulletMat}
-  max={400}
+  max={800}
   items={() => world.enemyBullets}
   write={writeEnemyBullet}
 />

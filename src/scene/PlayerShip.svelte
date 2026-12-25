@@ -1,23 +1,31 @@
 <script lang="ts">
   import { T, useTask } from '@threlte/core';
   import * as THREE from 'three';
-  import { COLORS, PLAYER } from '../game/config';
+  import { COLORS, PLAYER, POWERUP_COLORS } from '../game/config';
   import { getGameContext } from './context';
 
   const { world, worldTask } = getGameContext();
 
   let ship = $state<THREE.Group>();
   let flame = $state<THREE.Mesh>();
+  let shield = $state<THREE.Mesh>();
+  let shieldTime = 0;
   let muzzles = $state<(THREE.Mesh | undefined)[]>([]);
 
   useTask(
-    () => {
+    (dt) => {
       if (!ship) return;
       const p = world.player;
       const blinking = p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0;
       ship.visible = (world.state === 'playing' || world.state === 'paused') && !blinking;
       ship.position.set(p.x, 0, p.z);
       ship.rotation.z = p.bank;
+      if (shield) {
+        shield.visible = p.shield;
+        shieldTime += dt;
+        shield.scale.setScalar(1 + Math.sin(shieldTime * 5) * 0.03);
+        shield.rotation.y = shieldTime * 0.8;
+      }
       if (flame) {
         // Flicker, plus throttle: long and bright going forward, a small idle flame going back.
         const flicker = 0.8 + Math.random() * 0.5;
@@ -94,5 +102,17 @@
       />
     </T.Mesh>
   {/each}
+  <!-- shield bubble, while one is active -->
+  <T.Mesh bind:ref={shield} visible={false}>
+    <T.IcosahedronGeometry args={[1.9, 1]} />
+    <T.MeshBasicMaterial
+      color={POWERUP_COLORS.shield}
+      wireframe
+      blending={THREE.AdditiveBlending}
+      transparent
+      opacity={0.18}
+      depthWrite={false}
+    />
+  </T.Mesh>
   <T.PointLight position={[0, 0.4, 1.4]} color="#ff9d3c" intensity={6} distance={5} />
 </T.Group>
