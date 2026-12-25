@@ -9,7 +9,9 @@ import {
   POWERUP_COLORS,
   POWERUP_WEIGHTS,
   SCALING,
+  WAVES,
   WEAPON_LEVELS,
+  WEAVER_AGGRESSION,
   WORLD,
   type EnemyKind,
   type PowerUpKind,
@@ -36,6 +38,8 @@ export interface Player {
   dragZ: number;
   /** Index into WEAPON_LEVELS. */
   weapon: number;
+  /** Volleys fired so far; times the side shots. */
+  volley: number;
   /** Absorbs the next hit. */
   shield: boolean;
 }
@@ -265,10 +269,15 @@ export class World {
   /**
    * Debug helper: jump to the start of the next level. Level, difficulty and
    * which enemy types appear are all derived from `elapsed`, so this is enough.
+   * Also drops a weapon upgrade just ahead of the ship, to keep up with the difficulty.
    */
   skipLevel() {
     this.elapsed = this.level * WORLD.secondsPerLevel;
     this.spawnTimer = Math.min(this.spawnTimer, 0.5);
+    if (this.isUseful('weapon')) {
+      const { x, z } = this.player;
+      this.powerUps.push({ kind: 'weapon', x, z: z - 6, t: 0, dead: false });
+    }
   }
 
   addTrauma(amount: number) {
@@ -347,6 +356,7 @@ export class World {
       dragX: 0,
       dragZ: 0,
       weapon: 0,
+      volley: 0,
       shield: false,
     };
   }
@@ -404,7 +414,11 @@ export class World {
       p.fireCd = weapon.interval;
       p.muzzle = 0.05;
       this.sound('playerShot', p.x);
-      for (const shot of weapon.shots) {
+      const shots = weapon.core.map((x) => ({ x, angle: 0 }));
+      if (p.volley++ % weapon.sideEvery === 0) {
+        for (const angle of weapon.side) shots.push({ x: Math.sign(angle) * 0.7, angle });
+      }
+      for (const shot of shots) {
         this.playerBullets.push({
           x: p.x + shot.x,
           z: p.z - 0.8,
@@ -585,14 +599,15 @@ export class World {
     if (this.spawnTimer > 0) return;
 
     const d = this.difficulty;
-    this.spawnTimer = Math.max(0.8, 2.8 - d * 0.45) * rand(0.8, 1.2);
+    const { base, perDifficulty, min } = WAVES.interval;
+    this.spawnTimer = Math.max(min, base - d * perDifficulty) * rand(0.8, 1.2);
 
     const patterns: { weight: number; spawn: () => void }[] = [
       { weight: 3, spawn: () => this.patternDroneColumn() },
       { weight: 2, spawn: () => this.patternDroneRow() },
     ];
-    if (this.elapsed > 8) patterns.push({ weight: 2 * d, spawn: () => this.patternWeavers() });
-    if (this.elapsed > 35) patterns.push({ weight: 0.7 * d, spawn: () => this.patternHeavy() });
+    if (this.elapsed > WAVES.weaversFrom) patterns.push({ weight: 2 * d, spawn: () => this.patternWeavers() });
+    if (this.elapsed > WAVES.heaviesFrom) patterns.push({ weight: 0.7 * d, spawn: () => this.patternHeavy() });
 
     const total = patterns.reduce((s, p) => s + p.weight, 0);
     let r = Math.random() * total;
@@ -635,6 +650,8 @@ export class World {
   private updateEnemies(dt: number) {
     const canFire = this.state === 'playing';
     const aggression = Math.sqrt(this.difficulty);
+    const { min, max } = WEAVER_AGGRESSION;
+    const weaverAggression = Math.max(min, Math.min(max, aggression));
     this.heavyFireCd -= dt;
 
     for (const e of this.enemies) {
@@ -666,7 +683,7 @@ export class World {
       const inRange = e.z > startZ && e.z < this.player.z - 2;
       if (canFire && inRange) {
         if (e.kind === 'weaver') {
-          e.fireCd -= dt * aggression;
+          e.fireCd -= dt * weaverAggression;
           if (e.fireCd <= 0) {
             e.fireCd = rand(1.6, 2.6);
             this.fireAimed(e.x, e.z);

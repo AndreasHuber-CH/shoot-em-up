@@ -23,24 +23,40 @@ export const PLAYER = {
 interface WeaponLevel {
   /** Seconds between volleys. */
   interval: number;
-  /** Sideways offset from the ship's center and angle in radians (0 = straight ahead). */
-  shots: { x: number; angle: number }[];
+  /** Sideways offsets of the shots that go straight ahead, in every volley. */
+  core: number[];
+  /** Angles (radians, 0 = straight ahead) of the side shots. */
+  side: number[];
+  /** The side shots join every n-th volley. */
+  sideEvery: number;
 }
 
 /**
- * More shots per volley come with a slower rate of fire: upgrades mostly widen the coverage,
- * while total firepower (shots per second) only grows from about 18 to 30.
+ * Every level aims at least as well as the one before: the straight core never gets weaker,
+ * and side shots come on top, for coverage.
  */
 export const WEAPON_LEVELS: WeaponLevel[] = [
   // twin
-  { interval: 0.11, shots: [-1, 1].map((s) => ({ x: s * PLAYER.gunOffsetX, angle: 0 })) },
+  { interval: 0.11, core: [-PLAYER.gunOffsetX, PLAYER.gunOffsetX], side: [], sideEvery: 1 },
   // triple
-  { interval: 0.14, shots: [-1, 0, 1].map((s) => ({ x: s * 0.7, angle: 0 })) },
+  { interval: 0.14, core: [-0.7, 0, 0.7], side: [], sideEvery: 1 },
   // spread
-  { interval: 0.2, shots: [-2, -1, 0, 1, 2].map((s) => ({ x: s * 0.35, angle: s * 0.07 })) },
+  { interval: 0.14, core: [-0.7, 0, 0.7], side: [-0.14, 0.14], sideEvery: 3 },
   // wide spread
-  { interval: 0.23, shots: [-3, -2, -1, 0, 1, 2, 3].map((s) => ({ x: s * 0.25, angle: s * 0.12 })) },
+  { interval: 0.14, core: [-0.7, 0, 0.7], side: [-0.3, -0.14, 0.14, 0.3], sideEvery: 4 },
 ];
+
+/** Enemy waves; `difficulty` starts at 1 and grows by 1 per minute. */
+export const WAVES = {
+  /** Seconds between waves: base - perDifficulty * difficulty, but at least min. */
+  interval: { base: 1.5, perDifficulty: 0.16, min: 0.8 },
+  /** Seconds into the game when these enemies start to appear. */
+  weaversFrom: 4,
+  heaviesFrom: 20,
+} as const;
+
+/** Weavers shoot faster as the difficulty grows, within these limits (1 = every 1.6 to 2.6 s). */
+export const WEAVER_AGGRESSION = { min: 1.7, max: 2 } as const;
 
 /**
  * Heavies open fire early, so they can't simply be shot down first, but keep a rhythm that
@@ -72,7 +88,7 @@ export type PowerUpKind = 'weapon' | 'shield' | 'bomb' | 'life';
 
 /** Relative chance of each kind when something drops. Kinds that would do nothing are skipped. */
 export const POWERUP_WEIGHTS: Record<PowerUpKind, number> = {
-  weapon: 4,
+  weapon: 1.5,
   shield: 3,
   bomb: 2,
   life: 0.6,
@@ -83,7 +99,7 @@ export const POWERUP = {
   radius: 1.1,
   fallSpeed: 5,
   /** Minimum seconds between drops. */
-  cooldown: 4,
+  cooldown: 6,
   maxLives: 5,
   /** Points for a pickup that has no effect (e.g. a second shield). */
   bonusScore: 500,
@@ -114,9 +130,9 @@ export const ENEMIES: Record<
     dropChance: number;
   }
 > = {
-  drone: { hp: 1, radius: 0.85, speed: 9, score: 100, deathTime: 0, dropChance: 0.035 },
-  weaver: { hp: 3, radius: 0.95, speed: 5.5, score: 250, deathTime: 0, dropChance: 0.1 },
-  heavy: { hp: 20, radius: 1.9, speed: 2.4, score: 1000, deathTime: 0.45, dropChance: 0.5 },
+  drone: { hp: 1, radius: 0.85, speed: 9, score: 100, deathTime: 0, dropChance: 0.025 },
+  weaver: { hp: 3, radius: 0.95, speed: 5.5, score: 250, deathTime: 0, dropChance: 0.07 },
+  heavy: { hp: 20, radius: 1.9, speed: 2.4, score: 1000, deathTime: 0.45, dropChance: 0.4 },
 };
 
 export const WORLD = {

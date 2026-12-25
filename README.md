@@ -36,7 +36,7 @@ npm install
 npm run dev
 ```
 
-Then open the address it prints. In development mode, Tab skips to the next level.
+Then open the address it prints. In development mode, Tab skips to the next level and drops a weapon upgrade.
 
 To try it on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the "Network" address on the phone.
 
