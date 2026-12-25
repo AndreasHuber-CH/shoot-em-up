@@ -140,6 +140,13 @@ class Sfx {
     if (this.ctx!.state === 'suspended') void this.ctx!.resume();
   }
 
+  /** Stop all audio output while the game is in the background, and continue where it was after that. */
+  setActive(on: boolean) {
+    // Not looking at ctx.state here: it lags behind when these follow each other quickly.
+    if (on) void this.ctx?.resume();
+    else void this.ctx?.suspend();
+  }
+
   /** @param x world X position, used for stereo panning. */
   play(type: SoundType, x = 0) {
     const ctx = this.ctx;

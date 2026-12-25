@@ -22,6 +22,8 @@ export const ui = $state({
   /** Lives lost this game; a change means "show the life lost message". */
   livesLost: 0,
   settingsOpen: false,
+  /** False while the window is in the background: rendering, animations and sound all stop then. */
+  active: typeof document === 'undefined' || !document.hidden,
   menuReady: false,
   /** Show touch controls and texts. Starts from the device type, then follows the last input used. */
   touch: typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches,

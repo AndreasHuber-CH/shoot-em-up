@@ -23,15 +23,27 @@
   onDestroy(() => input.dispose());
 
   function onPointer(e: PointerEvent) {
-    sfx.unlock(); // iOS only unlocks audio inside a touch/click handler
-    if (e.type === 'pointerdown') ui.touch = e.pointerType !== 'mouse';
+    if (e.type === 'pointerdown') {
+      ui.touch = e.pointerType !== 'mouse';
+      ui.active = true; // in case the browser didn't report the focus
+    }
+    if (ui.active) sfx.unlock(); // iOS only unlocks audio inside a touch/click handler
   }
 
   // Leaving the game (another tab or app, a locked phone, a reload) pauses and saves the round.
-  const onLeave = () => pauseAndSave(world);
-  const onVisibility = () => document.hidden && onLeave();
+  function onLeave() {
+    pauseAndSave(world);
+    ui.active = false;
+  }
+  const onReturn = () => (ui.active = !document.hidden);
+  function onVisibility() {
+    if (document.hidden) onLeave();
+    // On a computer, a visible window may still be in the background. Phones don't always report focus.
+    else if (ui.touch || document.hasFocus()) onReturn();
+  }
 
   function onKeyDown(e: KeyboardEvent) {
+    ui.active = true;
     sfx.unlock(); // audio may only start after a user gesture
     ui.touch = false;
     if (e.repeat) return;
@@ -59,6 +71,11 @@
   });
 
   $effect(() => {
+    sfx.setActive(ui.active);
+    music.setActive(ui.active);
+  });
+
+  $effect(() => {
     sfx.muted = !settings.sound;
     sfx.volume = volumeGain(settings.sfxVolume);
     sfx.setMasterVolume(volumeGain(settings.masterVolume));
@@ -73,7 +90,9 @@
   onpointerdown={onPointer}
   onpointerup={onPointer}
   onblur={onLeave}
+  onfocus={onReturn}
   onpagehide={onLeave}
+  onpageshow={onVisibility}
 />
 <svelte:document onvisibilitychange={onVisibility} />
 

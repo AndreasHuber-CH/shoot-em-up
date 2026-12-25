@@ -95,7 +95,7 @@
 
 <svelte:window onkeydown={onKeyDown} />
 
-<div class="hud">
+<div class={{ hud: true, still: !ui.active }}>
   {#if ui.state === 'playing' || ui.state === 'paused'}
     <div class="top">
       <div>
@@ -259,6 +259,10 @@
     pointer-events: none;
     text-shadow: 0 0 8px rgba(53, 232, 255, 0.8);
     letter-spacing: 0.08em;
+  }
+
+  .still :global(*) {
+    animation-play-state: paused !important;
   }
 
   .top {

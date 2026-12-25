@@ -74,6 +74,7 @@ interface NoteOpts {
 class Music {
   private started = false;
   private timer?: ReturnType<typeof setInterval>;
+  private active = true;
   private enabled = true;
   private volume = 1;
 
@@ -109,6 +110,17 @@ class Music {
   setEnabled(on: boolean) {
     this.enabled = on;
     this.applyGain();
+  }
+
+  /** Stop scheduling notes while the audio is suspended (see Sfx.setActive), so nothing wakes the CPU. */
+  setActive(on: boolean) {
+    this.active = on;
+    this.updateTimer();
+  }
+
+  private updateTimer() {
+    clearInterval(this.timer);
+    if (this.started && this.active) this.timer = setInterval(() => this.schedule(), TICK_MS);
   }
 
   /** Music volume as a gain factor, 1 = as designed. */
@@ -162,7 +174,7 @@ class Music {
 
     this.nextTime = ctx.currentTime + 0.1;
     this.started = true;
-    this.timer = setInterval(() => this.schedule(), TICK_MS);
+    this.updateTimer();
   }
 
   /** Stop for good (used when Vite hot-reloads this module during development). */

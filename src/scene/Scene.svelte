@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { T, useTask } from '@threlte/core';
+  import { T, useTask, useThrelte } from '@threlte/core';
   import * as THREE from 'three';
   import { music } from '../audio/music';
   import { sfx } from '../audio/sfx';
@@ -39,6 +39,20 @@
     ui.lastPickup = world.lastPickup;
     ui.pickupCount = world.pickupCount;
     ui.livesLost = world.livesLost;
+  });
+
+  // In the background, draw one last frame (it shows the pause screen) and then stop Threlte's
+  // render loop. A new window size clears the canvas, so that needs a frame as well.
+  const { renderer, scheduler, size, dpr } = useThrelte();
+  $effect(() => {
+    void [$size, $dpr];
+    if (ui.active) renderer.setAnimationLoop(scheduler.run);
+    else {
+      renderer.setAnimationLoop((time) => {
+        renderer.setAnimationLoop(null);
+        scheduler.run(time);
+      });
+    }
   });
 
   // svelte-ignore state_referenced_locally
