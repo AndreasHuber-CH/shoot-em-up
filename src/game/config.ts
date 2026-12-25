@@ -48,42 +48,40 @@ export const WEAPON_LEVELS: WeaponLevel[] = [
   { interval: 0.14, core: [-0.7, 0, 0.7], side: [-0.3, -0.14, 0.14, 0.3], sideEvery: 4 },
 ];
 
-/** Enemy waves; `difficulty` starts at 1 and grows by 1 per minute. */
+/**
+ * `difficulty` starts at 1 and grows by this much per level, evenly over the waves of the level.
+ * Boss fights don't add to it, so taking long for a boss doesn't make the game harder.
+ */
+export const DIFFICULTY_PER_LEVEL = 1.5;
+
 export const WAVES = {
   /** Seconds between waves: base - perDifficulty * difficulty, but at least min. */
   interval: { base: 1.5, perDifficulty: 0.16, min: 0.8 },
-  /** Seconds into the game when these enemies start to appear. */
-  weaversFrom: 4,
-  heaviesFrom: 20,
 } as const;
 
-/** Weavers shoot faster as the difficulty grows, within these limits (1 = every 1.6 to 2.6 s). */
-export const WEAVER_AGGRESSION = { min: 1.7, max: 2 } as const;
-
-/**
- * Heavies open fire early, so they can't simply be shot down first, but keep a rhythm that
- * leaves time to dodge.
- */
-export const HEAVY_FIRE = {
-  /** They may fire from here on; other enemies start further down the screen. */
-  startZ: -30,
-  /** Seconds from there to the first volley. */
-  firstDelay: 0.5,
-  /** Seconds between volleys (min, max), before the speed-up with difficulty. */
-  interval: [2.4, 3],
-  /** Limit for that speed-up. */
-  maxAggression: 1.5,
-  /** Minimum seconds between volleys of different heavies, so their fans don't overlap. */
-  gap: 0.9,
-} as const;
-
-/** How enemies get tougher with each level, without an upper limit on their health. */
+/** How enemies get tougher as the difficulty grows, without an upper limit on their health. */
 export const SCALING = {
-  /** Extra health per level, as a fraction of the base value in ENEMIES. */
-  hpPerLevel: 0.06,
-  /** Extra enemy bullet speed per level, up to the maximum factor. */
-  bulletSpeedPerLevel: 0.02,
+  /** Extra health per point of difficulty, as a fraction of the base value in enemies.ts. */
+  hp: 0.12,
+  /** Extra enemy bullet speed per point of difficulty, up to the maximum factor. */
+  bulletSpeed: 0.04,
   bulletSpeedMax: 1.5,
+} as const;
+
+/** What all bosses have in common. Each one is defined in the level.ts of its world. */
+export const BOSS = {
+  score: { mid: 5000, end: 15000 },
+  /** Like SCALING.hp, but slower: otherwise the fights get long rather than hard. */
+  hpScaling: 0.07,
+  /** Share of its full health that a bomb takes. */
+  bombDamage: 0.15,
+  /**
+   * Each new phase of a boss drops a power-up. It's a weapon upgrade if at least this share of the
+   * wait for the next one (WEAPON_DROP_AFTER) is over.
+   */
+  weaponWait: 0.5,
+  /** Seconds of its staged death. */
+  deathTime: 1.8,
 } as const;
 
 export type PowerUpKind = 'weapon' | 'shield' | 'bomb' | 'life';
@@ -122,34 +120,13 @@ export const ENEMY_BULLET = {
   radius: 0.3,
 } as const;
 
-export type EnemyKind = 'drone' | 'weaver' | 'heavy';
-
-export const ENEMIES: Record<
-  EnemyKind,
-  {
-    hp: number;
-    radius: number;
-    speed: number;
-    score: number;
-    /** Seconds of a staged death (flashing, shaking, small blasts) before the final explosion. 0 = instant. */
-    deathTime: number;
-    /** Chance (0..1) to leave a power-up behind (other than a weapon upgrade, see WEAPON_DROP_AFTER). */
-    dropChance: number;
-  }
-> = {
-  drone: { hp: 1, radius: 0.85, speed: 9, score: 100, deathTime: 0, dropChance: 0.02 },
-  weaver: { hp: 3, radius: 0.95, speed: 5.5, score: 250, deathTime: 0, dropChance: 0.055 },
-  heavy: { hp: 20, radius: 1.9, speed: 2.4, score: 1000, deathTime: 0.45, dropChance: 0.32 },
-};
-
 export const WORLD = {
   scrollSpeed: 7,
   groundY: -4,
-  secondsPerLevel: 30,
 } as const;
 
 // Player and bullet colors stay the same in every world, for readability.
-// World-specific colors (sky, ground, enemies, …) live in themes.ts.
+// World-specific colors (sky, ground, enemies, …) live in worlds/<name>/look.ts.
 export const COLORS = {
   player: 0x35e8ff,
   playerBullet: 0xfff27a,

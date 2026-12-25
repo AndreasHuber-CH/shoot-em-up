@@ -12,7 +12,7 @@ Pick what sounds fun. Under "Suggested paths" at the bottom are a few orders tha
 
 ## Next up: world hazards
 
-The six themed worlds are in (`src/game/themes.ts`): each level has its own look, scenery, enemy colors and music, with a 3 s cross-fade in between. What's still open:
+The six themed worlds are in (`src/game/worlds/`): each has its own look, scenery, music, level script, special enemy and two bosses. What's still open:
 
 - **(M+) A hazard or twist per world:**
 
@@ -25,8 +25,6 @@ The six themed worlds are in (`src/game/themes.ts`): each level has its own look
 | **Volcano** | Lava bursts from the ground; embers drifting up |
 | **Alien Jungle** | Spore clouds that slow bullets |
 
-- **(M) A world-specific enemy type** for some worlds.
-- **(M) A boss at the end of each world**, themed to it, so worlds feel like chapters.
 - **(S) A short "warp" moment** between worlds (stretched stars, white-out) as an alternative to the cross-fade.
 - **(S) Tuning:** colors, bloom and music levels per world were set without play-testing.
 
@@ -53,15 +51,12 @@ The basic power-up drops are in (weapon levels, shield, bomb, extra life; number
 ## 3. Enemies and level design
 
 - **More enemy types** (S each):
-  - Kamikaze: speeds up toward the player
   - Turret: sits on the ground and scrolls with it, aiming up
   - Shielded: only damageable from the side or the back
-  - Splitter: breaks into smaller enemies when killed
-  - Sniper: shows a warning laser before firing
 - **Ground enemies** (M): tanks and turrets on the ground plane at `groundY`. The 2.5D view really pays off here: shots arc down, and the targets cast shadows and sit among the buildings.
-- **Bosses** (L): a big multi-part enemy at the end of each level or world, with destructible parts, attack phases and a health bar. The staged death (`deathTime`) and screen shake are already in place for this. Probably the single biggest "real game" upgrade.
-- **Scripted levels instead of random waves** (M): describe each level as a timeline in data, for example `{ t: 4.0, pattern: 'droneRow', x: 0 }`. That allows hand-crafted pacing, set pieces, and a boss at the end. Random spawning could stay as an "endless" mode. Pairs naturally with themed worlds.
-- **Bullet patterns library** (M): rings, spirals, aimed bursts and walls with gaps. Write them as reusable functions so any enemy can use them.
+- **Destructible boss parts** (M): shoot off a boss's cannons to weaken its attacks. The bosses are in (`src/game/bosses.ts`), but have one health bar and one hitbox.
+- **More bosses** (S each): a new one is only data, in the `level.ts` and `look.ts` of its world. Later loops could get their own.
+- **Endless mode** (S): random waves without bosses. Levels follow a script now (`src/game/director.ts`).
 
 ## 4. Scoring and replay value
 
@@ -75,8 +70,8 @@ The basic power-up drops are in (weapon levels, shield, bomb, extra life; number
 ## 5. Audio
 
 - **Volume sliders** (S): separate sliders for sound effects and music, as part of a settings menu.
-- **Sounds for new features** (S each): pickups, power-ups, bombs, boss warnings, and the level intro banner.
-- **Music that reacts to gameplay** (M): a filter sweep or drum fill when a heavy appears, a breakdown on low health, and a boss theme.
+- **Sounds for new features** (S each): the level intro banner, and one for each kind of boss attack.
+- **Music that reacts to gameplay** (M): a filter sweep or drum fill when a heavy appears, a breakdown on low health, and a theme of its own for bosses (so far they get all layers and a faster beat).
 
 ## 6. Controls and platforms
 
@@ -101,8 +96,6 @@ Not visible to players, but these make everything above easier.
 - **Unit tests for `World`** (S–M): the simulation has no rendering code in it, so it's easy to test with Vitest. For example: "a bullet hitting a drone adds 100 points", or "a heavy's shockwave kills a nearby drone".
 - **Fixed timestep** (S): run the simulation at a fixed 60 or 120 Hz instead of a variable `dt`. Physics then behaves the same on every machine, and replays become possible.
 - **Debug overlay** (S): extending the Tab skip. Toggle hitbox drawing, invincibility, frames per second, entity counts and a "spawn pattern X now" menu. Threlte also has `@threlte/studio` for inspecting the scene.
-- **Data-driven enemies** (M): move enemy behavior from the `switch` in `world.ts` into per-kind definitions (movement function, fire pattern, stats). Adding a new enemy then means one new entry, not edits in several places.
-- **Split `world.ts`** (S): it's growing. Effects (particles, rings, debris, scorches) could move into their own module.
 - **Object pooling** (S): reuse bullet and particle objects instead of creating new ones. Probably only needed if you go heavily into bullet-hell patterns.
 - **Deploy** (S): `npm run build` produces static files. Put the `dist/` folder on GitHub Pages, Netlify or Cloudflare Pages to share the game with friends.
 
@@ -121,21 +114,19 @@ Larger changes that each give the game a distinct identity:
 ## Suggested paths
 
 **"Make it a journey"** (themed worlds as the backbone)
-1. Scripted levels
-2. A hazard per world
-3. A boss at the end of each world
+1. A hazard per world
+2. A warp moment between worlds
+3. Destructible boss parts
 
 **"Make it a real game"**
 1. Score popups
-2. Scripted levels
-3. A boss at the end of level 1
+2. End-of-level summary
+3. Weapon types
 
 **"Make it deep"**
 1. Focus mode and visible hitbox
-2. Bullet patterns library
-3. Grazing, multiplier and chain bonus
-4. More enemy types
-5. Bosses with attack phases
+2. Grazing, multiplier and chain bonus
+3. More enemy types
 
 **"Share it"**
 1. Gamepad and touch controls

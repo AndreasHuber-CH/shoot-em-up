@@ -2,15 +2,15 @@
  * Generated synthwave background music (Web Audio API, no files).
  *
  * A step sequencer plays 16th notes over a 4-bar loop. Each themed world brings its
- * own chord progression, tempo offset and instrument waveforms (see themes.ts).
- * Layers (pad, bass, drums, arpeggio, …) come in as the game gets more intense, and
- * the tempo rises a little per level. Changes are applied at the start of a bar so
+ * own chord progression, tempo offset and instrument waveforms (see worlds/<name>/look.ts).
+ * Layers (pad, bass, drums, arpeggio, …) come in and the tempo rises as the game gets more
+ * difficult. Bosses get all layers and a faster beat. Changes are applied at the start of a bar so
  * transitions stay on the beat.
  *
  * Scheduling uses the standard "look-ahead" pattern: a timer wakes up every 25 ms and
  * schedules all notes due in the next 200 ms on the precise AudioContext clock.
  */
-import { THEMES, type Chord } from '../game/themes';
+import { LOOKS, type Chord } from '../game/worlds';
 import type { GameState } from '../game/world';
 import { sfx } from './sfx';
 import { releaseWhenDone } from './voices';
@@ -27,15 +27,17 @@ interface Arrangement {
   arpWave: OscillatorType;
 }
 
+const BOSS_BPM = 8;
+
 /** What plays in which situation and world. */
-function arrangementFor(state: GameState, level: number, themeIndex: number): Arrangement {
-  const theme = THEMES[themeIndex].music;
+function arrangementFor(state: GameState, difficulty: number, worldIndex: number, boss: boolean): Arrangement {
+  const theme = LOOKS[worldIndex].music;
   const base = { progression: theme.progression, padWave: theme.padWave, arpWave: theme.arpWave };
   if (state === 'menu') return { ...base, bpm: 92, layers: ['pad', 'arp'], brightness: 0 };
   if (state === 'gameover') return { ...base, bpm: 92, layers: ['pad'], brightness: 0 };
 
-  // Layers build with the level; they stay at full intensity once all are in.
-  const intensity = Math.min(level, 5);
+  // Layers build with the difficulty; they stay at full intensity once all are in.
+  const intensity = boss ? 5 : Math.min(5, Math.floor(1 + (difficulty - 1) * 2));
   const layers: Layer[] = ['pad', 'bass', 'kick', 'hat'];
   if (intensity >= 2) layers.push('arp');
   if (intensity >= 3) layers.push('snare');
@@ -43,7 +45,7 @@ function arrangementFor(state: GameState, level: number, themeIndex: number): Ar
   if (intensity >= 5) layers.push('arpHigh');
   return {
     ...base,
-    bpm: 100 + (intensity - 1) * 3 + theme.bpmOffset,
+    bpm: 100 + (intensity - 1) * 3 + theme.bpmOffset + (boss ? BOSS_BPM : 0),
     layers,
     brightness: (intensity - 1) / 4,
   };
@@ -85,16 +87,16 @@ class Music {
 
   private step = 0;
   private nextTime = 0;
-  private current: Arrangement = arrangementFor('menu', 1, 0);
+  private current: Arrangement = arrangementFor('menu', 1, 0, false);
   private pending: Arrangement = this.current;
   private paused = false;
 
   /** Call every frame; cheap when nothing changed. Starts the music once audio is unlocked. */
-  update(state: GameState, level: number, themeIndex: number) {
+  update(state: GameState, difficulty: number, worldIndex: number, boss: boolean) {
     if (!this.started) this.start();
     if (!this.started) return;
 
-    this.pending = arrangementFor(state === 'paused' ? 'playing' : state, level, themeIndex);
+    this.pending = arrangementFor(state === 'paused' ? 'playing' : state, difficulty, worldIndex, boss);
 
     const paused = state === 'paused';
     if (paused !== this.paused) {

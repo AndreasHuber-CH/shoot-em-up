@@ -20,7 +20,7 @@
 
   useTask(
     (dt) => {
-      lookDirector.update(world.themeIndex, dt);
+      lookDirector.update(world.worldIndex, dt);
       background.copy(look.background);
       fog.color.copy(look.fog);
       fog.near = look.fogNear;

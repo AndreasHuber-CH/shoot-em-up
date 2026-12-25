@@ -1,10 +1,11 @@
 <script lang="ts">
   import { COLORS, POWERUP_COLORS, WEAPON_LEVELS } from '../game/config';
   import { i18n, keys, t } from '../game/i18n.svelte';
+  import type { BossRank } from '../game/entities';
   import type { Input } from '../game/input';
-  import { THEMES } from '../game/themes';
+  import { LOOKS } from '../game/worlds';
   import { ui } from '../game/ui.svelte';
-  import { SKIP_LEVEL_ENABLED, type World } from '../game/world';
+  import { SKIP_ENABLED, type World } from '../game/world';
   import { currentPlayer, leaderboard, players, selectPlayer, type Player } from '../game/players.svelte';
   import Leaderboard from './Leaderboard.svelte';
   import PlayerForm from './PlayerForm.svelte';
@@ -48,6 +49,7 @@
   const noFocus = (e: PointerEvent) => e.preventDefault();
 
   const player = $derived(currentPlayer());
+  const bossName = (rank: BossRank) => LOOKS[ui.worldIndex].bosses[rank].name[i18n.lang];
   /** Points missing to the player's best score; negative after a new record. */
   const missing = $derived(leaderboard.previousBest - ui.score);
 
@@ -122,9 +124,23 @@
     {#key ui.level}
       <div class={{ banner: true, hidden: ui.state === 'paused' }}>
         <div class="banner-level">{T.level} {ui.level}</div>
-        <div class="banner-world">{THEMES[ui.themeIndex].name[i18n.lang]}</div>
+        <div class="banner-world">{LOOKS[ui.worldIndex].name[i18n.lang]}</div>
       </div>
     {/key}
+  {/if}
+
+  {#if ui.state === 'playing' || ui.state === 'paused'}
+    {#if ui.boss}
+      <div class="boss">
+        <div class="boss-name">{bossName(ui.boss)}</div>
+        <div class="boss-bar"><div class="boss-health" style:transform={`scaleX(${ui.bossHealth})`}></div></div>
+      </div>
+    {:else if ui.bossWarning}
+      <div class={{ warning: true, hidden: ui.state === 'paused' }}>
+        <div class="warning-title">⚠ {T.warning} ⚠</div>
+        <div class="warning-name">{bossName(ui.bossWarning)}</div>
+      </div>
+    {/if}
   {/if}
 
   <!-- These messages stay in place (hidden) while paused, or they would play again afterwards. -->
@@ -163,7 +179,7 @@
       {/if}
       <button class="scores-btn" onpointerdown={press(() => (dialog = { kind: 'scores' }))}>🏆 {T.leaderboard}</button>
       <p class="help">{ui.touch ? T.touchHelp : help}</p>
-      {#if SKIP_LEVEL_ENABLED && !ui.touch}
+      {#if SKIP_ENABLED && !ui.touch}
         <p class="help dev">{T.devSkip}</p>
       {/if}
     </div>
@@ -567,6 +583,68 @@
     opacity: 0;
     animation: banner 3.2s ease-out forwards;
     will-change: transform, opacity;
+  }
+
+  .boss {
+    position: absolute;
+    top: 54px;
+    left: 50%;
+    width: min(56%, 420px);
+    transform: translateX(-50%);
+    text-align: center;
+  }
+
+  .boss-name {
+    margin-bottom: 2px;
+    font-size: 11px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+
+  .boss-bar {
+    height: 6px;
+    overflow: hidden;
+    background: rgba(5, 4, 12, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 5px;
+  }
+
+  .boss-health {
+    height: 100%;
+    background: #ff1f3d;
+    transform-origin: left;
+  }
+
+  .warning {
+    position: absolute;
+    top: 30%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-weight: bold;
+    color: #fff;
+    text-shadow:
+      0 0 6px #ff1f3d,
+      0 0 20px #ff1f3d;
+  }
+
+  .warning-title {
+    font-size: clamp(28px, 7vmin, 48px);
+    letter-spacing: 0.2em;
+    animation: blink 0.75s ease-in-out infinite;
+    will-change: opacity;
+  }
+
+  .warning-name {
+    margin-top: 6px;
+    font-size: clamp(18px, 4vmin, 28px);
+    text-transform: uppercase;
+  }
+
+  @keyframes blink {
+    50% {
+      opacity: 0.25;
+    }
   }
 
   .hidden {

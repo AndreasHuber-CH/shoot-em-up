@@ -12,7 +12,7 @@
   import * as THREE from 'three';
   import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   import { WORLD } from '../game/config';
-  import { THEMES, type Prop, type PropShape } from '../game/themes';
+  import { LOOKS, type Prop, type PropShape } from '../game/worlds';
   import { getGameContext } from './context';
   import { look } from './look';
 
@@ -109,8 +109,8 @@
 
   const rand = (r: [number, number]) => r[0] + Math.random() * (r[1] - r[0]);
 
-  function pickProp(themeIndex: number): Prop | null {
-    const { props, density } = THEMES[themeIndex].scenery;
+  function pickProp(worldIndex: number): Prop | null {
+    const { props, density } = LOOKS[worldIndex].scenery;
     if (Math.random() > density) return null;
     const total = props.reduce((s, p) => s + p.weight, 0);
     let r = Math.random() * total;
@@ -121,9 +121,9 @@
     return props[props.length - 1];
   }
 
-  function reroll(s: Slot, themeIndex: number) {
+  function reroll(s: Slot, worldIndex: number) {
     s.x = (Math.random() * 2 - 1) * 30;
-    s.prop = pickProp(themeIndex);
+    s.prop = pickProp(worldIndex);
     if (!s.prop) return;
     const p = s.prop;
     s.w = rand(p.w);
@@ -155,7 +155,7 @@
 
       const moved = world.scroll - lastScroll;
       lastScroll = world.scroll;
-      const themeIndex = world.themeIndex;
+      const worldIndex = world.worldIndex;
 
       for (const shape of shapeNames) meshes[shape].count = 0;
 
@@ -163,7 +163,7 @@
         s.z += moved;
         if (s.z > nearZ) {
           s.z -= span;
-          reroll(s, themeIndex);
+          reroll(s, worldIndex);
         }
         const p = s.prop;
         if (!p) continue;

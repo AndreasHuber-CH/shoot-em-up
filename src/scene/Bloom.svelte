@@ -44,7 +44,7 @@
 
   useTask(
     (dt) => {
-      // Each world has its own bloom (strength, spread, threshold); see themes.ts.
+      // Each world has its own bloom (strength, spread, threshold); see worlds/<name>/look.ts.
       bloomPass.strength = look.bloomStrength;
       bloomPass.radius = look.bloomRadius;
       bloomPass.threshold = look.bloomThreshold;

@@ -7,7 +7,9 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 ## Features
 
 - Six themed worlds, one per level: Neon City, Desert Canyon, Frozen Sea, Orbital Station, Volcano and Alien Jungle. Sky, light, scenery, enemy colors and music cross-fade from one world to the next.
-- Three enemy types; heavy enemies die in a big explosion that also damages enemies nearby.
+- Each level follows a script: waves, a mid-boss, harder waves and an end boss that must be defeated. The waves are picked at random from a list of their world, so no two rounds are the same.
+- Twelve bosses, two per world, with a health bar and attacks that change as they lose health: fans, rings, spirals, walls with a gap, rain and more.
+- Three enemy types that appear everywhere, plus one special enemy per world, such as a sniper that shows where it will shoot, or a pod that splits when hit. From the second time through the worlds on, the special enemies mix.
 - Power-ups dropped by enemies: weapon upgrades (twin shot up to a wide spread), a shield that absorbs one hit, a bomb that clears the screen, and extra lives. Losing a life costs one weapon level, but clears the screen.
 - Bloom glow, muzzle flashes, bullet and engine trails, screen shake, debris and scorch marks.
 - Synthesized sound effects and a generated synthwave soundtrack that changes with each world.
@@ -40,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Then open the address it prints. In development mode, Tab skips to the next level and drops a weapon upgrade.
+Then open the address it prints. In development mode, Tab skips to the next level and drops a weapon upgrade, and T skips to the next part of the level, for example to the boss.
 
 To try it on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the "Network" address on the phone.
 
@@ -59,11 +61,19 @@ Every push to `main` is built and published to GitHub Pages by [a GitHub Actions
 
 ```
 src/
-  game/    simulation in plain TypeScript: world, input, config, themes, translations
-  scene/   Threlte rendering: ships, enemies, effects, ground, lighting, bloom
+  game/    simulation in plain TypeScript: world, input, config, translations
+    worlds/      one folder per world: level.ts (script, waves, bosses) and look.ts (colors, scenery, music)
+    director.ts  plays the script of a level
+    waves.ts     formations of enemies
+    enemies.ts   every kind of enemy: numbers, movement, attack
+    bosses.ts    runs a boss from its definition in level.ts
+    patterns.ts  bullet patterns for enemies and bosses
+  scene/   Threlte rendering: ships, enemies, bosses, effects, ground, lighting, bloom
   audio/   synthesized sound effects and music sequencer
   ui/      HUD and settings menu (HTML overlay)
 ```
+
+To add a world, copy a folder in `worlds/`, change its two files and list it in `worlds/index.ts`.
 
 Ideas for where the game could go next are collected in [IDEAS.md](IDEAS.md).
 

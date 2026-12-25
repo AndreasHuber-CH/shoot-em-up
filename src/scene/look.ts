@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import type { EnemyKind } from '../game/config';
-import { THEMES, type Theme } from '../game/themes';
+import { ENEMIES, type EnemyKind } from '../game/enemies';
+import { ENEMY_COLORS, LOOKS } from '../game/worlds';
 
 /** Seconds for a full cross-fade between two worlds. */
 export const BLEND_TIME = 3;
 
-const KINDS: EnemyKind[] = ['drone', 'weaver', 'heavy'];
+const KINDS = Object.keys(ENEMIES) as EnemyKind[];
 
 /**
- * The visual parameters of a theme in blendable form (THREE colors and plain numbers).
+ * The visual parameters of a world in blendable form (THREE colors and plain numbers).
  * Scene components read the shared `look` every frame instead of hard-coded values.
  */
 export class Look {
@@ -33,11 +33,12 @@ export class Look {
     THREE.Color
   >;
 
-  static fromTheme(t: Theme) {
-    return new Look().setTheme(t);
+  static fromWorld(index: number) {
+    return new Look().setWorld(index);
   }
 
-  setTheme(t: Theme) {
+  setWorld(index: number) {
+    const t = LOOKS[index];
     this.background.set(t.background);
     this.fog.set(t.fog.color);
     this.fogNear = t.fog.near;
@@ -54,7 +55,7 @@ export class Look {
     this.bloomStrength = t.bloom.strength;
     this.bloomRadius = t.bloom.radius;
     this.bloomThreshold = t.bloom.threshold;
-    for (const k of KINDS) this.enemies[k].set(t.enemies[k]);
+    for (const k of KINDS) this.enemies[k].set(ENEMY_COLORS[index][k]);
     return this;
   }
 
@@ -91,17 +92,17 @@ export class Look {
  * mid-fade (e.g. skipping levels), the new fade starts from wherever the old one was.
  */
 class LookDirector {
-  readonly current = Look.fromTheme(THEMES[0]);
-  private from = Look.fromTheme(THEMES[0]);
-  private to = Look.fromTheme(THEMES[0]);
+  readonly current = Look.fromWorld(0);
+  private from = Look.fromWorld(0);
+  private to = Look.fromWorld(0);
   private target = 0;
   private t = 1;
 
-  update(themeIndex: number, dt: number) {
-    if (themeIndex !== this.target) {
-      this.target = themeIndex;
+  update(worldIndex: number, dt: number) {
+    if (worldIndex !== this.target) {
+      this.target = worldIndex;
       this.from.copy(this.current);
-      this.to.setTheme(THEMES[themeIndex]);
+      this.to.setWorld(worldIndex);
       this.t = 0;
     }
     if (this.t >= 1) return;

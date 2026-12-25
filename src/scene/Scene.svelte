@@ -3,25 +3,18 @@
   import * as THREE from 'three';
   import { music } from '../audio/music';
   import { sfx } from '../audio/sfx';
-  import { COLORS, ENEMIES, WORLD, type EnemyKind, type PowerUpKind } from '../game/config';
+  import { COLORS, WORLD, type PowerUpKind } from '../game/config';
+  import { ringRadius, type Debris, type Particle, type Ring, type Scorch } from '../game/effects';
+  import type { Bullet, PowerUp } from '../game/entities';
   import { settings, ui } from '../game/ui.svelte';
-  import {
-    ringRadius,
-    type Bullet,
-    type Debris,
-    type Enemy,
-    type Particle,
-    type PowerUp,
-    type Ring,
-    type Scorch,
-    type World,
-  } from '../game/world';
+  import type { World } from '../game/world';
   import Atmosphere from './Atmosphere.svelte';
   import Bloom from './Bloom.svelte';
+  import Boss from './Boss.svelte';
   import { setGameContext } from './context';
+  import Enemies from './Enemies.svelte';
   import Ground from './Ground.svelte';
   import Instances from './Instances.svelte';
-  import { look } from './look';
   import PlayerShip from './PlayerShip.svelte';
   import { powerUpTexture } from './powerups';
 
@@ -31,12 +24,15 @@
   const { task: worldTask } = useTask('world', (dt) => {
     world.update(Math.min(dt, 1 / 30));
     for (const s of world.sounds) sfx.play(s.type, s.x);
-    music.update(world.state, world.level, world.themeIndex);
+    music.update(world.state, world.difficulty, world.worldIndex, world.bossPresent || !!world.announcedBoss);
     ui.state = world.state;
     ui.score = world.score;
     ui.lives = world.lives;
     ui.level = world.level;
-    ui.themeIndex = world.themeIndex;
+    ui.worldIndex = world.worldIndex;
+    ui.boss = world.boss?.rank ?? null;
+    ui.bossHealth = world.boss ? world.boss.hp / world.boss.maxHp : 0;
+    ui.bossWarning = world.announcedBoss;
     ui.settingsOpen = world.settingsOpen;
     ui.menuReady = world.menuReady;
     ui.weapon = world.player.weapon;
@@ -72,7 +68,7 @@
     (dt) => {
       if (!camera) return;
       shakeTime += dt;
-      const s = world.trauma * world.trauma;
+      const s = world.effects.trauma * world.effects.trauma;
       // Sums of sines at odd frequencies: jittery but smooth, no per-frame randomness.
       const t = shakeTime;
       const n = (a: number, b: number) => (Math.sin(t * a) + Math.sin(t * b * 1.37)) * 0.5;
@@ -95,19 +91,6 @@
   // ---- shared geometry & materials
   // Colors multiplied above 1.0 are "HDR bright" and are what the bloom pass makes glow.
   const glow = (hex: number, k: number) => new THREE.Color(hex).multiplyScalar(k);
-
-  const enemyLook: Record<EnemyKind, { geometry: THREE.BufferGeometry; max: number }> = {
-    drone: { geometry: new THREE.OctahedronGeometry(0.85, 0), max: 120 },
-    weaver: { geometry: new THREE.ConeGeometry(0.9, 2, 4), max: 40 },
-    heavy: { geometry: new THREE.CylinderGeometry(1.5, 1.9, 0.9, 6), max: 30 },
-  };
-  const enemyMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0x220a18,
-    flatShading: true,
-    metalness: 0.2,
-    roughness: 0.5,
-  });
 
   // Bullets stay just around the bloom threshold so a screen full of them doesn't
   // light up like a Christmas tree. Their "energy" is shown by trails instead.
@@ -163,40 +146,6 @@
     depthWrite: false,
     transparent: true,
   });
-
-  const enemiesOf = (kind: EnemyKind) => () => world.enemies.filter((e) => e.kind === kind);
-
-  function writeEnemy(e: Enemy, obj: THREE.Object3D, color: THREE.Color) {
-    obj.position.set(e.x, 0, e.z);
-    switch (e.kind) {
-      case 'drone':
-        obj.rotation.set(0, e.t * 3, 0);
-        obj.scale.set(1, 0.6, 1);
-        break;
-      case 'weaver':
-        // Cone points at the player (+Z) and leans into its sideways motion.
-        obj.rotation.set(Math.PI / 2, 0, Math.cos(e.t * 1.3 + e.phase) * 0.6);
-        break;
-      case 'heavy':
-        obj.rotation.set(0, e.t * 0.5, 0);
-        break;
-    }
-    if (e.dying > 0) {
-      // Wreck: rattles in place, swells slightly and flickers between white-hot and dark.
-      const k = 1 - e.dying / ENEMIES[e.kind].deathTime; // 0 → 1 over the death
-      obj.position.x += (Math.random() - 0.5) * 0.35;
-      obj.position.z += (Math.random() - 0.5) * 0.35;
-      obj.rotation.x = (Math.random() - 0.5) * 0.25;
-      obj.scale.multiplyScalar(1 + k * 0.15);
-      if (Math.random() < 0.5) color.setRGB(2.5, 2.5, 2.5);
-      else color.copy(look.enemies[e.kind]).multiplyScalar(0.35);
-    } else if (e.flash > 0) {
-      color.setRGB(2.2, 2.2, 2.2);
-      obj.scale.multiplyScalar(1.12);
-    } else {
-      color.copy(look.enemies[e.kind]);
-    }
-  }
 
   const writePlayerBullet = (b: Bullet, obj: THREE.Object3D) => {
     obj.position.set(b.x, 0, b.z);
@@ -291,7 +240,7 @@
   useTask(
     () => {
       if (!blastLight) return;
-      const b = world.blastLight;
+      const b = world.effects.blastLight;
       blastLight.position.set(b.x, 1.5, b.z);
       blastLight.intensity = b.power;
     },
@@ -319,17 +268,8 @@
 <Ground />
 <PlayerShip />
 
-{#each Object.entries(enemyLook) as [kind, look] (kind)}
-  <Instances
-    geometry={look.geometry}
-    material={enemyMaterial}
-    max={look.max}
-    items={enemiesOf(kind as EnemyKind)}
-    write={writeEnemy}
-    colored
-    castShadow
-  />
-{/each}
+<Enemies />
+<Boss />
 
 {#each powerUpMats as { kind, material } (kind)}
   <Instances
@@ -343,17 +283,17 @@
 
 <T.PointLight bind:ref={blastLight} color="#ffb070" intensity={0} distance={22} decay={1.5} />
 
-<Instances geometry={scorchGeo} material={scorchMat} max={80} items={() => world.scorches} write={writeScorch} />
+<Instances geometry={scorchGeo} material={scorchMat} max={80} items={() => world.effects.scorches} write={writeScorch} />
 <Instances
   geometry={debrisGeo}
   material={debrisMat}
   max={400}
-  items={() => world.debris}
+  items={() => world.effects.debris}
   write={writeDebris}
   colored
   castShadow
 />
-<Instances geometry={ringGeo} material={ringMat} max={80} items={() => world.rings} write={writeRing} colored />
+<Instances geometry={ringGeo} material={ringMat} max={80} items={() => world.effects.rings} write={writeRing} colored />
 
 <Instances
   geometry={trailGeo}
@@ -387,7 +327,7 @@
   geometry={particleGeo}
   material={particleMat}
   max={1500}
-  items={() => world.particles}
+  items={() => world.effects.particles}
   write={writeParticle}
   colored
 />

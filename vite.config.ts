@@ -1,9 +1,15 @@
 // @ts-expect-error The project has no Node type definitions.
 import { createHash } from 'node:crypto';
 // @ts-expect-error The project has no Node type definitions.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+
+/**
+ * The files that decide how a round plays, besides the level.ts of every world. Not in here:
+ * looks, effects and texts, because changing those must not turn existing scores gray.
+ */
+const RULE_FILES = ['config', 'world', 'enemies', 'patterns', 'waves', 'bosses', 'director', 'worlds/index'].map((f) => `${f}.ts`);
 
 /** Fills in RULES_ID (see src/game/rules-id.ts) from the files that define the gameplay. */
 function rulesId(): Plugin {
@@ -11,7 +17,12 @@ function rulesId(): Plugin {
   return {
     name: 'rules-id',
     configResolved(config) {
-      files = ['config.ts', 'world.ts'].map((f) => `${config.root}/src/game/${f}`);
+      const game = `${config.root}/src/game`;
+      const worlds = readdirSync(`${game}/worlds`, { withFileTypes: true })
+        .filter((d: { isDirectory(): boolean }) => d.isDirectory())
+        .map((d: { name: string }) => `worlds/${d.name}/level.ts`)
+        .sort();
+      files = [...RULE_FILES, ...worlds].map((f) => `${game}/${f}`);
     },
     transform(code, id) {
       if (!id.endsWith('/src/game/rules-id.ts')) return;

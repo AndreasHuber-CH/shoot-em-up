@@ -29,7 +29,10 @@ export type SoundType =
   | 'levelUp'
   | 'powerUp'
   | 'shieldBreak'
-  | 'pause';
+  | 'pause'
+  | 'bossWarning'
+  | 'charge'
+  | 'armor';
 
 /** How many copies of a sound may start within `window` seconds. */
 const DENSITY: Partial<Record<SoundType, { max: number; window: number }>> = {
@@ -37,6 +40,8 @@ const DENSITY: Partial<Record<SoundType, { max: number; window: number }>> = {
   enemyShot: { max: 2, window: 0.3 },
   spreadShot: { max: 2, window: 0.4 },
   hit: { max: 2, window: 0.15 },
+  armor: { max: 2, window: 0.15 },
+  charge: { max: 2, window: 0.3 },
   explosionSmall: { max: 3, window: 0.3 },
   pop: { max: 2, window: 0.15 },
   explosionBig: { max: 2, window: 0.6 },
@@ -388,6 +393,43 @@ class Sfx {
           wet: 0.3,
         });
         noise({ filter: 'highpass', f0: 5000, f1: 2500, dur: 0.25, gain: 0.08, wet: 0.4 });
+        break;
+      case 'bossWarning':
+        // Alarm: three slow, dark wails.
+        for (const delay of [0, 0.75, 1.5]) {
+          tone({
+            wave: 'sawtooth',
+            f0: 185,
+            f1: 311,
+            dur: 0.55,
+            gain: 0.13,
+            attack: 0.08,
+            hold: 0.2,
+            delay,
+            detune: 14,
+            drive: 2,
+            filter: { type: 'lowpass', f0: 900, f1: 1800, q: 2 },
+            wet: 0.4,
+          });
+        }
+        break;
+      case 'charge':
+        // Rising whine: something is about to shoot or dive.
+        tone({
+          wave: 'triangle',
+          f0: 380,
+          f1: 1250,
+          dur: 0.4,
+          gain: 0.06,
+          attack: 0.12,
+          detune: 10,
+          wet: 0.25,
+        });
+        break;
+      case 'armor':
+        // Clear "ping" of a shot that bounces off.
+        tone({ wave: 'triangle', f0: 1900 * vary(0.05), f1: 1750, dur: 0.1, gain: 0.04, wet: 0.3 });
+        tone({ wave: 'sine', f0: 2870, f1: 2800, dur: 0.07, gain: 0.02 });
         break;
       case 'pause':
         tone({ wave: 'sine', f0: 660, f1: 440, dur: 0.14, gain: 0.08, wet: 0.3 });

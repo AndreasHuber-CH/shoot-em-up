@@ -17,14 +17,15 @@ const STORAGE_KEY = 'shmup.round';
 const FIELDS = [
   'score',
   'lives',
-  'elapsed',
+  'level',
+  'script',
   'scroll',
   'player',
   'enemies',
+  'boss',
   'playerBullets',
   'enemyBullets',
   'powerUps',
-  'spawnTimer',
   'dropCd',
   'weaponDropAge',
   'heavyFireCd',
@@ -63,7 +64,7 @@ export function restoreRound(world: World) {
     const fields = fieldsOf(world);
     const fits = (k: string) =>
       typeof saved.round?.[k] === typeof fields[k] && Array.isArray(saved.round[k]) === Array.isArray(fields[k]);
-    if (!FIELDS.every(fits) || !saved.round.player) return;
+    if (!FIELDS.every(fits) || !saved.round.player || !saved.round.script) return;
 
     for (const k of FIELDS) fields[k] = saved.round[k];
     world.state = 'paused';

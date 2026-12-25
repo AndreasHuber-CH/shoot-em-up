@@ -1,4 +1,5 @@
 import type { PowerUpKind } from './config';
+import type { BossRank } from './entities';
 import type { GameState } from './world';
 
 /** Reactive mirror of the values the HTML HUD shows. Synced from the World every frame. */
@@ -7,7 +8,12 @@ export const ui = $state({
   score: 0,
   lives: 0,
   level: 1,
-  themeIndex: 0,
+  worldIndex: 0,
+  /** The boss on screen, and its health from 1 to 0. */
+  boss: null as BossRank | null,
+  bossHealth: 0,
+  /** The boss that's about to appear. */
+  bossWarning: null as BossRank | null,
   /** Index into WEAPON_LEVELS. */
   weapon: 0,
   lastPickup: 'weapon' as PowerUpKind,
