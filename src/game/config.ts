@@ -40,6 +40,7 @@ export const MULTIPLIER = {
   every: [10, 18],
   /** Seconds until half of what's above 1 is gone. */
   halfLife: 12,
+  /** No new items above half of this, so none is wasted. */
   max: 16,
 } as const;
 

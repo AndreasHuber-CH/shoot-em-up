@@ -300,6 +300,10 @@ export class World implements Stage {
     if (this.multiplier < 1.05) this.multiplier = 1; // it would never quite get there
   }
 
+  private get doubleDue() {
+    return this.doubleCd <= 0 && this.multiplier <= MULTIPLIER.max / 2;
+  }
+
   private addPoints(points: number) {
     this.score += Math.round(points * this.multiplier);
   }
@@ -454,7 +458,7 @@ export class World implements Stage {
     let kind: PowerUpKind = 'weapon';
     if (this.weaponDue) {
       if (!goodPlace) return; // stays due
-    } else if (this.doubleCd <= 0 && goodPlace) {
+    } else if (this.doubleDue && goodPlace) {
       this.drop('double', e.x, e.z);
       return; // comes on top of the other items, without delaying them
     } else {
@@ -738,7 +742,7 @@ export class World implements Stage {
     } else if (this.weaponDue) {
       // There may be nothing else to destroy, and the fight must not depend on luck.
       this.dropFromBoss(b, 'weapon');
-    } else if (this.doubleCd <= 0) {
+    } else if (this.doubleDue) {
       this.dropFromBoss(b, 'double');
     }
   }
