@@ -30,6 +30,7 @@ const FIELDS = [
   'enemyBullets',
   'powerUps',
   'dropCd',
+  'dropWaiting',
   'weaponDropAge',
   'heavyFireCd',
 ];

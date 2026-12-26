@@ -132,7 +132,8 @@ export type PowerUpKind = 'weapon' | 'shield' | 'bomb' | 'life';
 
 /**
  * Weapon upgrades don't depend on luck: once this many seconds have passed since the last one
- * dropped, the next destroyed enemy leaves one. One entry per weapon level, except the last.
+ * dropped, the next enemy destroyed in a suitable place (see POWERUP.dropMaxZ) leaves one.
+ * One entry per weapon level, except the last.
  */
 export const WEAPON_DROP_AFTER = [25, 45, 70];
 
@@ -147,6 +148,12 @@ export const POWERUP = {
   /** Generous, so grabbing one doesn't need precision. */
   radius: 1.1,
   fallSpeed: 5,
+  /**
+   * Enemies only leave something in the upper half of the screen (above this Z) and this far from
+   * the ship. Otherwise it would be picked up at once, before the player has even seen it.
+   */
+  dropMaxZ: -5,
+  dropDistance: 10,
   /** Minimum seconds between drops. Weapon upgrades that are due don't wait for it. */
   cooldown: 6,
   maxLives: 5,

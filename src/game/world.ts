@@ -49,6 +49,8 @@ const HEAVY_BLAST_DAMAGE = 6;
 /** Enemies count as something to shoot at from here on down; about the top edge of the screen. */
 const COMBO_VIEW_Z = -24;
 
+const clampX = (x: number) => Math.max(-FIELD.halfWidth, Math.min(FIELD.halfWidth, x));
+
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
 /**
@@ -100,6 +102,8 @@ export class World implements Stage {
 
   /** Seconds until another power-up may drop. */
   private dropCd = 0;
+  /** An enemy should have left a power-up, but in a bad place: the next one in a good place does. */
+  private dropWaiting = false;
   /** Seconds since the last weapon upgrade dropped. Stands still while the weapon is at its maximum. */
   private weaponDropAge = 0;
   /** Seconds until any heavy may fire again. */
@@ -159,6 +163,7 @@ export class World implements Stage {
     this.pickupCount = 0;
     this.livesLost = 0;
     this.dropCd = POWERUP.cooldown;
+    this.dropWaiting = false;
     this.weaponDropAge = 0;
     this.sound('start');
   }
@@ -210,7 +215,7 @@ export class World implements Stage {
     if (this.won) return;
     if (this.isUseful('weapon')) {
       const { x, z } = this.player;
-      this.drop('weapon', x, z - 6);
+      this.drop('weapon', x, z - POWERUP.dropDistance);
     }
   }
 
@@ -451,9 +456,17 @@ export class World implements Stage {
   private maybeDrop(e: Enemy) {
     if (this.state !== 'playing') return;
 
+    const { x, z } = this.player;
+    const goodPlace = e.z < POWERUP.dropMaxZ && Math.hypot(clampX(e.x) - x, e.z - z) > POWERUP.dropDistance;
+
     let kind: PowerUpKind = 'weapon';
-    if (!this.weaponDue) {
-      if (this.dropCd > 0 || Math.random() >= ENEMIES[e.kind].dropChance) return;
+    if (this.weaponDue) {
+      if (!goodPlace) return; // stays due
+    } else {
+      if (this.dropCd > 0) return;
+      this.dropWaiting ||= Math.random() < ENEMIES[e.kind].dropChance;
+      if (!this.dropWaiting || !goodPlace) return;
+      this.dropWaiting = false;
       const all = Object.keys(POWERUP_WEIGHTS) as (keyof typeof POWERUP_WEIGHTS)[];
       const kinds = all.filter((k) => this.isUseful(k));
       let r = Math.random() * kinds.reduce((sum, k) => sum + POWERUP_WEIGHTS[k], 0);
@@ -476,7 +489,7 @@ export class World implements Stage {
   private drop(kind: PowerUpKind, x: number, z: number) {
     if (kind === 'weapon') this.weaponDropAge = 0;
     // Enemies can die outside the player's reach, so keep the drop inside the field.
-    x = Math.max(-FIELD.halfWidth, Math.min(FIELD.halfWidth, x));
+    x = clampX(x);
     this.powerUps.push({ kind, x, z, t: 0, dead: false });
   }
 
@@ -723,16 +736,21 @@ export class World implements Stage {
       this.effects.blast(b.x, b.z, color, 1.8, true);
       this.sound('explosionBig', b.x);
       this.effects.addTrauma(0.3);
-      if (this.weaponWait >= BOSS.weaponWait) this.drop('weapon', b.x, b.z);
+      if (this.weaponWait >= BOSS.weaponWait) this.dropFromBoss(b, 'weapon');
       else this.dropFirstUseful(b, ['shield', 'bomb']);
     } else if (this.weaponDue) {
       // There may be nothing else to destroy, and the fight must not depend on luck.
-      this.drop('weapon', b.x, b.z);
+      this.dropFromBoss(b, 'weapon');
     }
   }
 
   private dropFirstUseful(b: Boss, kinds: PowerUpKind[]) {
-    this.drop(kinds.find((k) => this.isUseful(k)) ?? 'bomb', b.x, b.z);
+    this.dropFromBoss(b, kinds.find((k) => this.isUseful(k)) ?? 'bomb');
+  }
+
+  /** Bosses drop at once. If the player is close, the item starts further up, behind the boss. */
+  private dropFromBoss(b: Boss, kind: PowerUpKind) {
+    this.drop(kind, b.x, Math.min(b.z, this.player.z - POWERUP.dropDistance));
   }
 
   private damageBoss(b: Boss, amount: number) {
