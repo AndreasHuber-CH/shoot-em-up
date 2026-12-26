@@ -29,8 +29,8 @@
     ui.mode = world.mode;
     ui.won = world.won;
     ui.score = world.score;
-    ui.multiplier = world.multiplier;
-    ui.comboProgress = world.comboProgress;
+    ui.multiplier = Math.round(world.multiplier * 10) / 10;
+    ui.doubles = world.doubles;
     ui.lives = world.lives;
     ui.level = world.level;
     ui.worldIndex = world.worldIndex;
@@ -180,7 +180,7 @@
   // ---- power-ups: icon plates facing the camera
 
   const powerUpGeo = new THREE.PlaneGeometry(2.2, 2.2);
-  const powerUpMats = (['weapon', 'shield', 'bomb', 'life'] satisfies PowerUpKind[]).map((kind) => ({
+  const powerUpMats = (['weapon', 'shield', 'bomb', 'life', 'double'] satisfies PowerUpKind[]).map((kind) => ({
     kind,
     material: new THREE.MeshBasicMaterial({
       map: powerUpTexture(kind),

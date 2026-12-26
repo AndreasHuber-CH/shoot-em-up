@@ -17,8 +17,8 @@ const STORAGE_KEY = 'shmup.round';
 const FIELDS = [
   'mode',
   'score',
-  'combo',
-  'comboAge',
+  'multiplier',
+  'doubleCd',
   'lives',
   'level',
   'script',

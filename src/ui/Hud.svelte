@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { COLORS, LIFE_BONUS, MODE_LIST, POWERUP_COLORS, WEAPON_LEVELS } from '../game/config';
+  import { COLORS, LIFE_BONUS, MODE_LIST, MULTIPLIER, POWERUP_COLORS, WEAPON_LEVELS } from '../game/config';
   import { i18n, keys, t } from '../game/i18n.svelte';
   import type { BossRank } from '../game/entities';
   import type { Input } from '../game/input';
@@ -120,12 +120,15 @@
           {/each}
         </div>
         {#if ui.multiplier > 1}
-          <div class="combo" role="img" aria-label={`${T.combo} ×${ui.multiplier}`}>
-            <!-- Re-created on every change, which restarts its animation. -->
-            {#key ui.multiplier}
-              <span class="multiplier">×{ui.multiplier}</span>
+          <div class="bonus" role="img" aria-label={`${T.multiplier} ×${ui.multiplier}`} style:color={css(POWERUP_COLORS.double)}>
+            <!-- Re-created on every ×2, which restarts its animation. -->
+            {#key ui.doubles}
+              <span class="multiplier">×{ui.multiplier.toFixed(1)}</span>
             {/key}
-            <span class="combo-bar"><span class="combo-fill" style:transform={`scaleX(${ui.comboProgress})`}></span></span>
+            <!-- Every ×2 adds the same length. -->
+            <span class="bonus-bar">
+              <span class="bonus-fill" style:transform={`scaleX(${Math.log2(ui.multiplier) / Math.log2(MULTIPLIER.max)})`}></span>
+            </span>
           </div>
         {/if}
       </div>
@@ -344,23 +347,23 @@
     box-shadow: 0 0 6px rgba(255, 242, 122, 0.7);
   }
 
-  .combo {
+  .bonus {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-top: 6px;
-    color: #ff8fe5;
   }
 
   .multiplier {
-    min-width: 1.4em;
-    font-size: 24px;
+    min-width: 2.4em;
+    font-variant-numeric: tabular-nums;
+    font-size: 22px;
     font-weight: bold;
     line-height: 1;
-    animation: combo 0.3s ease-out;
+    animation: bonus 0.3s ease-out;
   }
 
-  @keyframes combo {
+  @keyframes bonus {
     0% {
       transform: scale(1.6);
     }
@@ -369,7 +372,7 @@
     }
   }
 
-  .combo-bar {
+  .bonus-bar {
     width: 44px;
     height: 5px;
     overflow: hidden;
@@ -377,7 +380,7 @@
     border-radius: 2px;
   }
 
-  .combo-fill {
+  .bonus-fill {
     display: block;
     height: 100%;
     background: currentColor;

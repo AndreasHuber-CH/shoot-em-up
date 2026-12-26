@@ -58,7 +58,7 @@ Before a big gameplay change, a few unit tests for `World` are worth the evening
 ## 4. Scoring
 
 - **Chain bonus** (S) ⚑: extra points for enemies caught in a heavy's shockwave.
-- **Grazing** (S) ⚑: points for bullets that only just miss. Goes well with focus mode, and could keep the combo alive.
+- **Grazing** (S) ⚑: points for bullets that only just miss. Goes well with focus mode, and could slow down the decay of the multiplier.
 - **Medals** (S) ⚑: dropped items that are worth more the longer you don't miss one.
 - **Score popups** (S): "+250" floating up from a destroyed enemy, "CHAIN x4" for a chain.
 - **End-of-level summary** (S): accuracy, kills, damage taken. There's a short quiet moment after the end boss where it would fit.

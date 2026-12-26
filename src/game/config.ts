@@ -31,21 +31,20 @@ export const MODES: Record<Mode, ModeRules> = {
 /** From easy to hard. */
 export const MODE_LIST = Object.keys(MODES) as Mode[];
 
-/** Kills in a row multiply the points. */
-export const COMBO = {
-  /** This many kills raise the multiplier by 1. */
-  killsPerStep: 10,
-  maxMultiplier: 8,
-  /** Seconds without a kill before the combo starts to sink. */
-  patience: 3,
-  /** Seconds per kill it loses then. */
-  sinkTime: 0.3,
-  /** Losing a life leaves this share of it. */
-  keptOnHit: 0.5,
+/**
+ * Collecting a ×2 doubles what points are multiplied with. From there it sinks towards 1, always
+ * by the same share of what's above 1: a high multiplier drops fast, a small one lingers.
+ */
+export const MULTIPLIER = {
+  /** Seconds between two ×2 items, [min, max]. Bosses drop them too. */
+  every: [10, 18],
+  /** Seconds until half of what's above 1 is gone. */
+  halfLife: 12,
+  max: 16,
 } as const;
 
 /** Points for every life left after the last level. */
-export const LIFE_BONUS = 50000;
+export const LIFE_BONUS = 20000;
 
 export const FIELD = {
   halfWidth: 10.5,
@@ -128,7 +127,7 @@ export const BOSS = {
   deathTime: 1.8,
 } as const;
 
-export type PowerUpKind = 'weapon' | 'shield' | 'bomb' | 'life';
+export type PowerUpKind = 'weapon' | 'shield' | 'bomb' | 'life' | 'double';
 
 /**
  * Weapon upgrades don't depend on luck: once this many seconds have passed since the last one
@@ -137,8 +136,8 @@ export type PowerUpKind = 'weapon' | 'shield' | 'bomb' | 'life';
  */
 export const WEAPON_DROP_AFTER = [25, 45, 70];
 
-/** Relative chance of the other kinds when something drops. Kinds that would do nothing are skipped. */
-export const POWERUP_WEIGHTS: Record<Exclude<PowerUpKind, 'weapon'>, number> = {
+/** Relative chance of the other kinds when something drops. Kinds that would do nothing are skipped. For ×2 items, see MULTIPLIER. */
+export const POWERUP_WEIGHTS: Record<Exclude<PowerUpKind, 'weapon' | 'double'>, number> = {
   shield: 3,
   bomb: 2,
   life: 0.6,
@@ -191,4 +190,5 @@ export const POWERUP_COLORS: Record<PowerUpKind, number> = {
   shield: 0x35e8ff,
   bomb: 0xff8a2b,
   life: 0x6dff8a,
+  double: 0xb98cff,
 };

@@ -7,7 +7,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 ## Features
 
 - Four difficulties, from Easy to Brutal. The game is won after the last of the six worlds, with a bonus for every life left.
-- A combo multiplier: kills in a row raise it up to ×8, pauses let it sink, and losing a life halves it.
+- ×2 items double the points for everything you destroy, up to ×16. The multiplier then sinks back towards ×1, so catch the next one in time.
 - Six themed worlds, one per level: Neon City, Desert Canyon, Frozen Sea, Orbital Station, Volcano and Alien Jungle. Sky, light, scenery, enemy colors and music cross-fade from one world to the next.
 - Each level follows a script: waves, a mid-boss, harder waves and an end boss that must be defeated. The waves are picked at random from a list of their world, so no two rounds are the same.
 - Twelve bosses, two per world, with a health bar and attacks that change as they lose health: fans, rings, spirals, walls with a gap, rain and more.

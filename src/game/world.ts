@@ -1,12 +1,12 @@
 import {
   BOSS,
   COLORS,
-  COMBO,
   DIFFICULTY_PER_LEVEL,
   ENEMY_BULLET,
   FIELD,
   LIFE_BONUS,
   MODES,
+  MULTIPLIER,
   PLAYER,
   POWERUP,
   POWERUP_COLORS,
@@ -47,7 +47,7 @@ export const SKIP_ENABLED = import.meta.env.DEV;
 const HEAVY_BLAST_DAMAGE = 6;
 
 /** Enemies count as something to shoot at from here on down; about the top edge of the screen. */
-const COMBO_VIEW_Z = -24;
+const IN_VIEW_Z = -24;
 
 const clampX = (x: number) => Math.max(-FIELD.halfWidth, Math.min(FIELD.halfWidth, x));
 
@@ -72,9 +72,11 @@ export class World implements Stage {
   /** The round ended after the last level, not with the last life. */
   won = false;
   score = 0;
-  /** Kills in a row (a fraction while it sinks), and seconds since the last one; see COMBO. */
-  combo = 0;
-  private comboAge = 0;
+  /** What points are multiplied with, and seconds until the next ×2 item may drop; see MULTIPLIER. */
+  multiplier = 1;
+  private doubleCd = 0;
+  /** ×2 items collected this game, for the HUD. */
+  doubles = 0;
   lives: number = MODES.medium.lives;
   level = 1;
   /** Where we are in the script of this level. */
@@ -146,8 +148,9 @@ export class World implements Stage {
     this.mode = this.nextMode;
     this.won = false;
     this.score = 0;
-    this.combo = 0;
-    this.comboAge = 0;
+    this.multiplier = 1;
+    this.doubleCd = rand(...MULTIPLIER.every);
+    this.doubles = 0;
     this.lives = MODES[this.mode].lives;
     this.level = 1;
     this.script = newScript();
@@ -264,7 +267,7 @@ export class World implements Stage {
       if (SKIP_ENABLED && input.wasPressed('Tab')) this.skipLevel();
       if (SKIP_ENABLED && input.wasPressed('KeyT')) this.skipStep();
       this.updatePlayer(dt);
-      this.updateCombo(dt);
+      this.updateMultiplier(dt);
       updateScript(this, dt);
     }
 
@@ -283,32 +286,22 @@ export class World implements Stage {
     input.endFrame();
   }
 
-  // ----------------------------------------------------------------- combo
+  // ------------------------------------------------------------ multiplier
 
-  /** What points are multiplied with. */
-  get multiplier() {
-    return Math.min(COMBO.maxMultiplier, 1 + Math.floor(this.combo / COMBO.killsPerStep));
-  }
-
-  /** The way to the next step of the multiplier, 0..1. At the maximum, what's left before it drops. */
-  get comboProgress() {
-    return this.combo / COMBO.killsPerStep - (this.multiplier - 1);
-  }
-
-  private addKill() {
-    this.combo = Math.min(COMBO.killsPerStep * COMBO.maxMultiplier, this.combo + 1);
-    this.comboAge = 0;
-  }
-
-  /** The combo sinks after a while without kills, but only while there is something to shoot at. */
-  private updateCombo(dt: number) {
+  /** Stands still while there is nothing to shoot at, so quiet moments cost nothing. */
+  private updateMultiplier(dt: number) {
     const b = this.boss;
     const target = b
       ? b.t > 0 && b.dying <= 0
-      : this.enemies.some((e) => !e.dead && e.dying <= 0 && e.z > COMBO_VIEW_Z && e.z < this.player.z);
+      : this.enemies.some((e) => !e.dead && e.dying <= 0 && e.z > IN_VIEW_Z && e.z < this.player.z);
     if (!target) return;
-    this.comboAge += dt;
-    if (this.comboAge > COMBO.patience) this.combo = Math.max(0, this.combo - dt / COMBO.sinkTime);
+    this.doubleCd -= dt;
+    this.multiplier = 1 + (this.multiplier - 1) * 0.5 ** (dt / MULTIPLIER.halfLife);
+    if (this.multiplier < 1.05) this.multiplier = 1; // it would never quite get there
+  }
+
+  private addPoints(points: number) {
+    this.score += Math.round(points * this.multiplier);
   }
 
   // ---------------------------------------------------------------- player
@@ -414,8 +407,6 @@ export class World implements Stage {
     }
     this.lives--;
     this.livesLost++;
-    this.combo *= COMBO.keptOnHit;
-    this.comboAge = 0;
     p.weapon = Math.max(0, p.weapon - 1);
     this.effects.blast(p.x, p.z, COLORS.player, 1.5, true);
     this.sound('playerHit', p.x);
@@ -448,6 +439,7 @@ export class World implements Stage {
       case 'life':
         return this.lives < POWERUP.maxLives;
       case 'bomb':
+      case 'double':
         return true;
     }
   }
@@ -462,6 +454,9 @@ export class World implements Stage {
     let kind: PowerUpKind = 'weapon';
     if (this.weaponDue) {
       if (!goodPlace) return; // stays due
+    } else if (this.doubleCd <= 0 && goodPlace) {
+      this.drop('double', e.x, e.z);
+      return; // comes on top of the other items, without delaying them
     } else {
       if (this.dropCd > 0) return;
       this.dropWaiting ||= Math.random() < ENEMIES[e.kind].dropChance;
@@ -488,6 +483,7 @@ export class World implements Stage {
 
   private drop(kind: PowerUpKind, x: number, z: number) {
     if (kind === 'weapon') this.weaponDropAge = 0;
+    if (kind === 'double') this.doubleCd = rand(...MULTIPLIER.every);
     // Enemies can die outside the player's reach, so keep the drop inside the field.
     x = clampX(x);
     this.powerUps.push({ kind, x, z, t: 0, dead: false });
@@ -530,6 +526,10 @@ export class World implements Stage {
         break;
       case 'life':
         this.lives++;
+        break;
+      case 'double':
+        this.multiplier = Math.min(MULTIPLIER.max, this.multiplier * 2);
+        this.doubles++;
         break;
       case 'bomb':
         this.clearScreen(POWERUP_COLORS.bomb);
@@ -682,10 +682,7 @@ export class World implements Stage {
     if (e.hp <= 0 && !e.dead && e.dying <= 0) {
       const stats = ENEMIES[e.kind];
       // Blasts can still kill enemies after the game ended, but the final score is settled.
-      if (scored && this.state === 'playing') {
-        this.score += stats.score * this.multiplier;
-        this.addKill();
-      }
+      if (scored && this.state === 'playing') this.addPoints(stats.score);
       if (stats.deathTime > 0) {
         e.dying = stats.deathTime;
         e.popCd = 0;
@@ -741,6 +738,8 @@ export class World implements Stage {
     } else if (this.weaponDue) {
       // There may be nothing else to destroy, and the fight must not depend on luck.
       this.dropFromBoss(b, 'weapon');
+    } else if (this.doubleCd <= 0) {
+      this.dropFromBoss(b, 'double');
     }
   }
 
@@ -756,16 +755,12 @@ export class World implements Stage {
   private damageBoss(b: Boss, amount: number) {
     b.hp = Math.max(0, b.hp - amount);
     b.flash = 0.07;
-    this.comboAge = 0;
     this.sound('hit', b.x);
     if (b.hp > 0) return;
     b.dying = BOSS.deathTime;
     this.clearBullets();
     this.effects.addTrauma(0.5);
-    if (this.state === 'playing') {
-      this.score += BOSS.score[b.rank] * this.multiplier;
-      this.addKill();
-    }
+    if (this.state === 'playing') this.addPoints(BOSS.score[b.rank]);
   }
 
   // --------------------------------------------------------------- bullets
@@ -834,7 +829,8 @@ export class World implements Stage {
       if (e.dead || e.dying > 0) continue;
       const r = PLAYER.radius + ENEMIES[e.kind].radius * 0.8;
       if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 < r * r && p.invuln <= 0) {
-        this.damageEnemy(e, ENEMIES[e.kind].ramDamage ?? e.hp);
+        // Points only with a shield: losing a life must not pay off.
+        this.damageEnemy(e, ENEMIES[e.kind].ramDamage ?? e.hp, p.shield);
         this.hitPlayer();
         if (this.state !== 'playing') return;
       }

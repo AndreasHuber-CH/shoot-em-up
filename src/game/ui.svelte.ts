@@ -10,9 +10,10 @@ export const ui = $state({
   /** The round ended with a victory. */
   won: false,
   score: 0,
-  /** The combo: what points are multiplied with, and the way to the next step (0..1). */
+  /** What points are multiplied with, to one decimal. */
   multiplier: 1,
-  comboProgress: 0,
+  /** ×2 items collected this game; a change restarts the animation of the multiplier. */
+  doubles: 0,
   lives: 0,
   level: 1,
   worldIndex: 0,

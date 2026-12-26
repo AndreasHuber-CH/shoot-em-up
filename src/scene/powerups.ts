@@ -43,6 +43,12 @@ const ICONS: Record<PowerUpKind, (g: CanvasRenderingContext2D) => void> = {
     g.bezierCurveTo(22, -36, 46, -4, 0, 28);
     g.fill();
   },
+  double(g) {
+    g.font = "bold 58px 'Trebuchet MS', system-ui, sans-serif";
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('×2', 0, 4);
+  },
 };
 
 /** A round badge in the power-up's color with its symbol. */
