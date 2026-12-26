@@ -130,7 +130,7 @@
         {/if}
       </div>
       <div class="center">
-        <div class="label">{T.level}</div>
+        <div class="label"><span style:color={MODE_COLORS[ui.mode]}>{T.modes[ui.mode]}</span> · {T.level}</div>
         <div class="value">{ui.level}</div>
       </div>
       <div class="right">
@@ -249,9 +249,7 @@
   {:else if ui.state === 'gameover'}
     <div class="overlay">
       <h2>{ui.won ? T.victory : T.gameOver}</h2>
-      <p class="result-name">
-        {player.avatar} {player.name} · <span class="mode" style:color={MODE_COLORS[ui.mode]}>{T.modes[ui.mode]}</span>
-      </p>
+      <p class="result-name">{player.avatar} {player.name}</p>
       <p class="result">{T.level} {ui.level} · <span class="score">{fmt(ui.score)}</span></p>
       {#if ui.won}
         <p class="best">{kv(T.livesBonus, `${ui.lives} × ${LIFE_BONUS}`)}</p>
@@ -280,7 +278,7 @@
   {:else if dialog?.kind === 'scores'}
     <div class="overlay scores" role="dialog" tabindex="-1" onpointerdown={press(closeDialog)}>
       <h2>{T.leaderboard}</h2>
-      <Leaderboard initial={player.mode} arrowKeys />
+      <Leaderboard initial={player.mode} switchable />
       <button class="btn" onpointerdown={press(closeDialog)}>{T.back}</button>
     </div>
   {/if}

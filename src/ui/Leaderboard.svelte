@@ -4,14 +4,15 @@
   import { t } from '../game/i18n.svelte';
   import { isCurrent, leaderboard } from '../game/players.svelte';
   import ModePicker from './ModePicker.svelte';
+  import { MODE_COLORS } from './modes';
 
   interface Props {
     /** The difficulty to show first. */
     initial: Mode;
-    /** Left and right switch the difficulty. */
-    arrowKeys?: boolean;
+    /** Buttons (and the left and right keys) to switch to the other difficulties. */
+    switchable?: boolean;
   }
-  const { initial, arrowKeys = false }: Props = $props();
+  const { initial, switchable = false }: Props = $props();
 
   const T = $derived(t());
   // svelte-ignore state_referenced_locally
@@ -20,14 +21,18 @@
 
   function onKeyDown(e: KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.code];
-    if (!arrowKeys || !step) return;
+    if (!switchable || !step) return;
     mode = MODE_LIST[(MODE_LIST.indexOf(mode) + step + MODE_LIST.length) % MODE_LIST.length];
   }
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
 
-<ModePicker selected={mode} onselect={(m) => (mode = m)} small />
+{#if switchable}
+  <ModePicker selected={mode} onselect={(m) => (mode = m)} small />
+{:else}
+  <p class="title">{T.leaderboard} · <span style:color={MODE_COLORS[mode]}>{T.modes[mode]}</span></p>
+{/if}
 
 {#if entries.length === 0}
   <p class="note">{T.noScores}</p>
@@ -98,6 +103,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .title {
+    margin: 6px 0;
+    font-size: 14px;
+    font-weight: bold;
   }
 
   .note {
