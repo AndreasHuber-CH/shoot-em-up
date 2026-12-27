@@ -30,7 +30,7 @@ export const MODES: Record<Mode, ModeRules> = {
   easy: { lives: 4, enemyHp: 0.8, bulletSpeed: 0.8, fireRate: 0.7, wavePace: 0.8, weaponWait: 0.75, mixedEnemies: false, bossGuards: null },
   medium: { lives: 3, enemyHp: 1, bulletSpeed: 1, fireRate: 1, wavePace: 1, weaponWait: 1, mixedEnemies: false, bossGuards: null },
   hard: { lives: 3, enemyHp: 1.1, bulletSpeed: 1.12, fireRate: 1.25, wavePace: 1.15, weaponWait: 1.1, mixedEnemies: false, bossGuards: { count: 1, replacedAfter: 6 } },
-  brutal: { lives: 2, enemyHp: 1.2, bulletSpeed: 1.25, fireRate: 1.5, wavePace: 1.3, weaponWait: 1.25, mixedEnemies: true, bossGuards: { count: 2, replacedAfter: 4 } },
+  brutal: { lives: 3, enemyHp: 1.2, bulletSpeed: 1.25, fireRate: 1.5, wavePace: 1.3, weaponWait: 1.25, mixedEnemies: true, bossGuards: { count: 2, replacedAfter: 4 } },
 };
 
 /** From easy to hard. */
