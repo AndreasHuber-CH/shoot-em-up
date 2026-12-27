@@ -20,12 +20,22 @@
   const world = new World(input);
   restoreRound(world);
 
+  // Esc releases a captured mouse. The browser keeps that key press to itself, so pause here.
+  input.onMouseReleased = () => pauseAndSave(world);
   onDestroy(() => input.dispose());
+
+  /** The mouse steers next to the keyboard. The browser may refuse at first, so every key press and click tries again. */
+  async function useMouse() {
+    if (ui.state !== 'playing' || ui.touch || input.mouse) return;
+    await input.captureMouse();
+    if (world.state !== 'playing') input.releaseMouse();
+  }
 
   function onPointer(e: PointerEvent) {
     if (e.type === 'pointerdown') {
       ui.touch = e.pointerType !== 'mouse';
       ui.active = true; // in case the browser didn't report the focus
+      useMouse();
     }
     if (ui.active) sfx.unlock(); // iOS only unlocks audio inside a touch/click handler
   }
@@ -47,6 +57,7 @@
     sfx.unlock(); // audio may only start after a user gesture
     ui.touch = false;
     if (e.repeat) return;
+    if (e.code !== 'KeyP' && e.code !== 'Escape') useMouse(); // these two are about to pause
     // Toggles go by the letter printed on the key (e.key), so they match the help text
     // on any layout: on AZERTY, M sits where QWERTY has the comma.
     const key = e.key.toLowerCase();
@@ -58,6 +69,12 @@
 
   $effect(() => {
     document.documentElement.lang = i18n.lang;
+  });
+
+  // The mouse steers while playing, but the menus need its pointer.
+  $effect(() => {
+    if (ui.state === 'playing') untrack(useMouse);
+    else input.releaseMouse();
   });
 
   // Only a paused round is kept: once it goes on or ends, the saved one is out of date.

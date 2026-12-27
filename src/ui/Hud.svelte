@@ -50,6 +50,18 @@
    */
   const noFocus = (e: PointerEvent) => e.preventDefault();
 
+  /**
+   * For buttons that lead into the game: whoever clicks them probably steers with the mouse. So go
+   * on only once it's captured, or the ship would be without control.
+   */
+  async function play(code: string) {
+    if (ui.touch) return input.press(code);
+    const before = world.state;
+    await input.captureMouse();
+    if (world.state === before && ui.active && !dialog) input.press(code);
+    else if (world.state !== 'playing') input.releaseMouse();
+  }
+
   const player = $derived(currentPlayer());
   const bossName = (rank: BossRank) => LOOKS[ui.worldIndex].bosses[rank].name[i18n.lang];
   /** Points missing to the player's best score; negative after a new record. */
@@ -203,7 +215,7 @@
       {#if !ui.touch}
         <p class="mode-hint">{T.difficulty}  ↓ ↑</p>
       {/if}
-      <button class="btn play" onpointerdown={noFocus} onclick={() => input.press('Enter')}>
+      <button class="btn play" onpointerdown={noFocus} onclick={() => play('Enter')}>
         <span class="play-label">▶ {T.play}</span>
         <span class="play-name">{player.avatar} {player.name}</span>
       </button>
@@ -217,6 +229,9 @@
         </button>
       </div>
       <p class="help">{ui.touch ? T.touchHelp : help}</p>
+      {#if !ui.touch}
+        <p class="help">{T.mouseHelp}</p>
+      {/if}
       {#if SKIP_ENABLED && !ui.touch}
         <p class="help dev">{T.devSkip}</p>
       {/if}
@@ -230,7 +245,7 @@
       <button class="btn danger-btn" onpointerdown={noFocus} onclick={() => world.endRound()}>
         {T.endRound}{ui.touch ? '' : ' (ENTER)'}
       </button>
-      <button class="btn" onpointerdown={noFocus} onclick={() => input.press('KeyP')}>
+      <button class="btn" onpointerdown={noFocus} onclick={() => play('KeyP')}>
         {T.keepPlaying}{ui.touch ? '' : ' (ESC)'}
       </button>
     </div>
@@ -238,15 +253,12 @@
     <div class="overlay">
       <h2>{T.paused}</h2>
       <p class="mode" style:color={MODE_COLORS[ui.mode]}>{T.modes[ui.mode]}</p>
-      {#if ui.touch}
-        <button class="btn" onpointerdown={tapKey('KeyP')}>{T.resume}</button>
-        <button class="btn" onpointerdown={tapKey('Enter')}>{T.openSettingsBtn}</button>
-      {:else}
-        <p>{T.pressContinue}</p>
-        <p class="sub">{T.openSettings}</p>
-      {/if}
+      <button class="btn" onpointerdown={noFocus} onclick={() => play('KeyP')}>{T.resume}{ui.touch ? '' : ' (P)'}</button>
+      <button class="btn" onpointerdown={noFocus} onclick={() => input.press('Enter')}>
+        {T.openSettingsBtn}{ui.touch ? '' : ' (ENTER)'}
+      </button>
       <button class="btn danger-btn" onpointerdown={noFocus} onclick={() => (confirmEnd = true)}>
-        {ui.touch ? '' : `Q${T.colon}`}{T.endRound}
+        {T.endRound}{ui.touch ? '' : ' (Q)'}
       </button>
     </div>
   {:else if ui.state === 'gameover'}

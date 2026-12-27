@@ -22,19 +22,19 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 
 ## Controls
 
-| Action | Keyboard | Touch |
-|---|---|---|
-| Move | WASD or arrow keys | Drag anywhere on the screen |
-| Shoot | Space | Automatic while touching |
-| Choose the player (start screen) | Left / right arrow | Tap an avatar |
-| Choose the difficulty (start screen) | Up / down arrow | Tap one |
-| Pause | P or Esc | ❚❚ button |
-| Settings | Esc (start screen) or Enter (while paused) | Settings button (start screen or while paused) |
-| End the round (the score counts) | Q (while paused) | End round button (while paused) |
-| Bloom on/off | B | Settings menu |
-| Sound on/off | M | Settings menu |
-| Music on/off | N | Settings menu |
-| Language | L | Settings menu |
+| Action | Keyboard | Mouse or trackpad | Touch |
+|---|---|---|---|
+| Move | WASD or arrow keys | Just move it | Drag anywhere on the screen |
+| Shoot | Hold Space | Automatic once you move, until you press and release Space | Automatic while touching |
+| Choose the player (start screen) | Left / right arrow | Click an avatar | Tap an avatar |
+| Choose the difficulty (start screen) | Up / down arrow | Click one | Tap one |
+| Pause | P or Esc | Esc | ❚❚ button |
+| Settings | Esc (start screen) or Enter (while paused) | Settings button (start screen or while paused) | Settings button (start screen or while paused) |
+| End the round (the score counts) | Q (while paused) | End round button (while paused) | End round button (while paused) |
+| Bloom on/off | B | Settings menu | Settings menu |
+| Sound on/off | M | Settings menu | Settings menu |
+| Music on/off | N | Settings menu | Settings menu |
+| Language | L | Settings menu | Settings menu |
 
 ## Run it locally
 
