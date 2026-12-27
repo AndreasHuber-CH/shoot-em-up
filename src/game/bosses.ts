@@ -3,8 +3,8 @@
  * around its place at the top of the screen, and changes its attacks as it loses health.
  * Damage, drops and its end are up to world.ts.
  */
-import { MODES } from './config';
-import type { Boss, BossRank, Sim } from './entities';
+import { FIELD, MODES } from './config';
+import type { Boss, BossRank, Enemy, Sim } from './entities';
 import { stepGun, type Attack } from './patterns';
 
 /** Position relative to its place, `t` seconds after it got there. Starts at 0, 0. */
@@ -66,8 +66,9 @@ export const rush =
 
 const gunsFor = (phase: BossPhase) => phase.attacks.map((a) => ({ cd: a.delay, volley: 0 }));
 
-export function createBoss(def: BossDef, rank: BossRank, world: number, hpScale: number): Boss {
+export function createBoss(def: BossDef, rank: BossRank, world: number, hpScale: number, guards = 0): Boss {
   const hp = Math.round(def.hp * hpScale);
+  const side = Math.random() < 0.5 ? 1 : -1;
   return {
     rank,
     world,
@@ -78,6 +79,7 @@ export function createBoss(def: BossDef, rank: BossRank, world: number, hpScale:
     maxHp: hp,
     phase: 0,
     guns: gunsFor(def.phases[0]),
+    guards: ([side, -side] as const).slice(0, guards).map((side) => ({ side: side as -1 | 1, cd: 0 })),
     hold: 0,
     flash: 0,
     dying: 0,
@@ -112,6 +114,41 @@ export function updateBoss(b: Boss, def: BossDef, dt: number, sim: Sim, mayFire:
     });
   }
   return changed;
+}
+
+// ---- guards
+
+const GUARD = {
+  /** Distance to the side of the boss. */
+  beside: 7.5,
+  /** How far in front of the boss it stays, and how much further it advances now and then. */
+  ahead: 2,
+  advance: 5,
+  /** Never closer to the player than this. */
+  maxZ: -9,
+} as const;
+
+const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+
+/** The first ones arrive beside the boss, later ones come in from the side of the screen. */
+export function spawnGuard(sim: Sim, b: Boss, side: -1 | 1) {
+  const arriving = b.t === 0;
+  sim.spawnEnemy('weaver', side * (arriving ? GUARD.beside : FIELD.halfWidth + 5), arriving ? b.z : HOME_Z + 5).guard = side;
+}
+
+/** Follows the boss, sways a little and advances now and then. */
+export function moveGuard(e: Enemy, b: Boss, dt: number) {
+  if (b.t === 0) {
+    e.t = 0;
+    e.z = b.z;
+    return;
+  }
+  const x = clamp(b.x + e.guard * (GUARD.beside + Math.sin(e.t * 1.3)), FIELD.halfWidth);
+  // Where the boss leaves no room at the edge of the screen, it gets out of the way to the front.
+  const missing = Math.max(0, GUARD.beside - Math.abs(x - b.x));
+  const z = b.z + GUARD.ahead + missing * 1.5 + (GUARD.advance / 2) * (1 - Math.cos(e.t * 0.8));
+  e.x += clamp((x - e.x) * 3, 14) * dt;
+  e.z += clamp((Math.min(GUARD.maxZ, z) - e.z) * 3, 8) * dt;
 }
 
 /** An attack with the usual values for a boss; give only what's different. */

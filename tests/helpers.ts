@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { Mode, PowerUpKind } from '../src/game/config';
-import type { Enemy, PowerUp } from '../src/game/entities';
+import type { Boss, Enemy, PowerUp } from '../src/game/entities';
 import type { Input } from '../src/game/input';
 import { World } from '../src/game/world';
 
@@ -53,6 +53,7 @@ interface Inner {
   hitPlayer(): void;
   handleCollisions(): void;
   damageEnemy(e: Enemy, amount: number): void;
+  damageBoss(b: Boss, amount: number): void;
   collect(u: PowerUp): void;
 }
 export const inner = (world: World) => world as unknown as Inner;

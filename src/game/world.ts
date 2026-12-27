@@ -19,7 +19,7 @@ import {
   type PowerUpKind,
 } from './config';
 import type { SoundType } from '../audio/sfx';
-import { createBoss, updateBoss } from './bosses';
+import { createBoss, moveGuard, updateBoss } from './bosses';
 import { announcedBoss, newScript, nextStep, progress, updateScript, type Stage } from './director';
 import { compact, Effects, ringRadius, type Ring } from './effects';
 import { ENEMIES, type EnemyKind } from './enemies';
@@ -40,7 +40,7 @@ const DRAG_MAX_SPEED = 2.5;
  */
 const MENU_DELAY = { menu: 0.5, gameover: 1.5 };
 
-/** Tab skips to the next level, T to the next part of it. Only in `npm run dev`, not in production builds. */
+/** Tab skips to the end boss, and from there to the next level; T to the next part of it. Only in `npm run dev`, not in production builds. */
 export const SKIP_ENABLED = import.meta.env.DEV;
 
 /** Kills drones and weavers outright, takes a big chunk out of another heavy. Scales with enemy health. */
@@ -209,11 +209,16 @@ export class World implements Stage {
   }
 
   /**
-   * Debug helper: jump to the start of the next level. Also drops a weapon upgrade just ahead
-   * of the ship, to keep up with the difficulty.
+   * Debug helper: jump to the end boss of this level, or from there to the start of the next one.
+   * That also drops a weapon upgrade just ahead of the ship, to keep up with the difficulty.
    */
   skipLevel() {
     this.boss = null;
+    const endBoss = WORLDS[this.worldIndex].level.script.length - 1;
+    if (this.script.step < endBoss) {
+      this.script = { ...newScript(), step: endBoss };
+      return;
+    }
     this.nextLevel();
     if (this.won) return;
     if (this.isUseful('weapon')) {
@@ -579,6 +584,7 @@ export class World implements Stage {
       flash: 0,
       dying: 0,
       popCd: 0,
+      guard: 0,
       dead: false,
     };
     this.enemies.push(e);
@@ -595,6 +601,12 @@ export class World implements Stage {
 
       if (e.dying > 0) {
         this.updateDying(e, dt);
+        continue;
+      }
+
+      if (e.guard && this.boss) {
+        moveGuard(e, this.boss, dt);
+        if (this.boss.t > 0) this.updateGun(e, dt);
         continue;
       }
 
@@ -686,7 +698,7 @@ export class World implements Stage {
     if (e.hp <= 0 && !e.dead && e.dying <= 0) {
       const stats = ENEMIES[e.kind];
       // Blasts can still kill enemies after the game ended, but the final score is settled.
-      if (scored && this.state === 'playing') this.addPoints(stats.score);
+      if (scored && !e.guard && this.state === 'playing') this.addPoints(stats.score);
       if (stats.deathTime > 0) {
         e.dying = stats.deathTime;
         e.popCd = 0;
@@ -709,7 +721,7 @@ export class World implements Stage {
   spawnBoss(rank: BossRank) {
     const world = this.worldIndex;
     const hpScale = (1 + (this.difficulty - 1) * BOSS.hpScaling) * MODES[this.mode].enemyHp;
-    this.boss = createBoss(WORLDS[world].level.bosses[rank], rank, world, hpScale);
+    this.boss = createBoss(WORLDS[world].level.bosses[rank], rank, world, hpScale, MODES[this.mode].bossGuards?.count);
   }
 
   private updateBoss(dt: number) {
@@ -763,6 +775,7 @@ export class World implements Stage {
     if (b.hp > 0) return;
     b.dying = BOSS.deathTime;
     this.clearBullets();
+    for (const e of this.enemies) if (e.guard && !e.dead) this.damageEnemy(e, Infinity);
     this.effects.addTrauma(0.5);
     if (this.state === 'playing') this.addPoints(BOSS.score[b.rank]);
   }

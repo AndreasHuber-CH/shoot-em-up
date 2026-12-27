@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import { LIFE_BONUS, MULTIPLIER, POWERUP } from '../src/game/config';
+import { BOSS, LIFE_BONUS, MODES, MULTIPLIER, POWERUP, type Mode } from '../src/game/config';
+import { BOSS_WARNING_TIME } from '../src/game/director';
 import { WORLDS } from '../src/game/worlds';
-import { collect, inner, killAt, passTime, seedRandom, startRound } from './helpers';
+import { collect, DT, inner, killAt, passTime, seedRandom, startRound } from './helpers';
 
 beforeEach(() => seedRandom(1));
 
@@ -150,6 +151,75 @@ describe('hits', () => {
   });
 });
 
+describe('boss guards', () => {
+  /** At the end boss of level 1, right after it appeared; the ship can't be hit. */
+  function bossFight(mode: Mode) {
+    const { world } = startRound(mode);
+    world.script.step = WORLDS[0].level.script.length - 1;
+    const guards = () => world.enemies.filter((e) => e.guard);
+    const run = (seconds: number, check = () => {}) => {
+      for (let t = 0; t < seconds; t += DT) {
+        world.player.invuln = 1;
+        world.update(DT);
+        check();
+      }
+    };
+    run(BOSS_WARNING_TIME + 0.1);
+    return { world, guards, run, boss: world.boss! };
+  }
+
+  test('none on easier difficulties', () => {
+    const { run, guards } = bossFight('medium');
+    run(20, () => expect(guards()).toHaveLength(0));
+  });
+
+  test.each(['hard', 'brutal'] as const)('arrive with the boss and stay beside it on %s', (mode) => {
+    const { world, run, guards, boss } = bossFight(mode);
+    const { count } = MODES[mode].bossGuards!;
+    let before = guards().map((e) => ({ x: e.x, z: e.z }));
+    run(40, () => {
+      expect(guards()).toHaveLength(count); // never more, however long they live
+      guards().forEach((e, i) => {
+        expect(Math.hypot(e.x - before[i].x, e.z - before[i].z)).toBeLessThan(0.4); // no jumps
+        expect(e.z).toBeGreaterThan(boss.z - 1);
+        expect(e.z).toBeLessThan(-8);
+        if (boss.t === 0) expect(Math.abs(e.x)).toBeGreaterThan(6);
+      });
+      before = guards().map((e) => ({ x: e.x, z: e.z }));
+    });
+    expect(world.enemyBullets.length).toBeGreaterThan(0);
+  });
+
+  test('are replaced one by one, some time after they were destroyed', () => {
+    const { world, run, guards } = bossFight('brutal');
+    const { replacedAfter } = MODES.brutal.bossGuards!;
+    run(3);
+    const [first, second] = guards();
+    inner(world).damageEnemy(first, 99);
+    run(2);
+    inner(world).damageEnemy(second, 99);
+    run(replacedAfter - 2.2);
+    expect(guards()).toHaveLength(0);
+    run(0.4);
+    expect(guards().map((e) => e.guard)).toEqual([first.guard]);
+    run(2);
+    expect(guards().map((e) => e.guard)).toEqual([first.guard, second.guard]);
+  });
+
+  test('give no points and die with the boss', () => {
+    const { world, run, guards, boss } = bossFight('brutal');
+    run(1);
+    const [first, second] = guards();
+    inner(world).damageEnemy(first, 99);
+    expect(first.dead).toBe(true);
+    expect(world.score).toBe(0);
+
+    inner(world).damageBoss(boss, Infinity);
+    expect(second.dead).toBe(true);
+    expect(world.score).toBe(BOSS.score.end);
+  });
+});
+
 describe('round', () => {
   test('is won after the last level, with a bonus per life', () => {
     const { world, input } = startRound();
@@ -171,6 +241,20 @@ describe('round', () => {
     input.press('Enter');
     world.update(0.1);
     expect(world.state).toBe('menu');
+  });
+
+  test('Tab skips to the end boss, then to the next level', () => {
+    const { world, input } = startRound();
+    const tab = () => {
+      input.press('Tab');
+      world.update(DT);
+    };
+    tab();
+    expect([world.level, world.announcedBoss]).toEqual([1, 'end']);
+    tab();
+    expect([world.level, world.script.step]).toEqual([2, 0]);
+    for (let i = 0; i < (WORLDS.length - 1) * 2; i++) tab();
+    expect(world.won).toBe(true);
   });
 
   test('nothing moves while paused', () => {

@@ -51,6 +51,11 @@ export interface Enemy {
   dying: number;
   /** Countdown to the next small blast while dying. */
   popCd: number;
+  /**
+   * Guards a boss on its left (-1) or right (1) side and dies with it; 0 for all others. Worth no
+   * points, or sparing the boss would pay off.
+   */
+  guard: -1 | 0 | 1;
   dead: boolean;
 }
 
@@ -72,6 +77,8 @@ export interface Boss {
   phase: number;
   /** One per attack of the current phase. */
   guns: Gun[];
+  /** The places of its guards, and seconds until a missing one is replaced. */
+  guards: { side: -1 | 1; cd: number }[];
   /** Holds fire for this many seconds. */
   hold: number;
   flash: number;

@@ -3,7 +3,8 @@
  * The script is fixed for each world, but every wave is a random pick from one of its lists.
  */
 import { MODES, WAVES, type Mode } from './config';
-import type { BossRank, ScriptState, Sim } from './entities';
+import { spawnGuard } from './bosses';
+import type { Boss, BossRank, Enemy, ScriptState, Sim } from './entities';
 import { WORLDS, worldIndexForLevel } from './worlds';
 import type { ScriptStep, WaveChoice } from './worlds/types';
 
@@ -53,7 +54,8 @@ function sendWave(sim: Sim, list: string) {
 /** What the director needs from the World, on top of what enemies need. */
 export interface Stage extends Sim {
   readonly script: ScriptState;
-  readonly bossPresent: boolean;
+  readonly boss: Boss | null;
+  readonly enemies: Enemy[];
   spawnBoss(rank: BossRank): void;
   /** Or the end of the game, after the last level. */
   nextLevel(): void;
@@ -82,9 +84,21 @@ export function updateScript(stage: Stage, dt: number) {
       s.bossCame = true;
       stage.spawnBoss(step.boss);
     }
-  } else if (!stage.bossPresent) {
+  } else if (!stage.boss) {
     nextStep(s);
     s.waveCd = BREATHER;
+  } else if (stage.boss.dying <= 0) {
+    replaceGuards(stage, stage.boss, dt);
+  }
+}
+
+/** Also sends the first ones, right after the boss has appeared. */
+function replaceGuards(stage: Stage, boss: Boss, dt: number) {
+  const rules = MODES[stage.mode].bossGuards;
+  if (!rules) return;
+  for (const place of boss.guards) {
+    if (stage.enemies.some((e) => e.guard === place.side && !e.dead)) place.cd = rules.replacedAfter;
+    else if ((place.cd -= dt) <= 0) spawnGuard(stage, boss, place.side);
   }
 }
 
