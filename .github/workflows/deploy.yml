@@ -1,19 +1,19 @@
-# Builds the game and publishes it to GitHub Pages on every push to main.
+# Tests and builds the game on every push to main and every pull request.
+# Only main is then published to GitHub Pages.
 # One-time setup on GitHub: Settings → Pages → Source: "GitHub Actions".
-name: Deploy to GitHub Pages
+name: Test and deploy
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch: # allows a manual run from the Actions tab
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }} # a pull request must not cancel a deployment
   cancel-in-progress: true
 
 jobs:
@@ -27,6 +27,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -34,6 +35,10 @@ jobs:
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages

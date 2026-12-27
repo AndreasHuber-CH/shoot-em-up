@@ -38,7 +38,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 
 ## Run it locally
 
-Requires [Node.js](https://nodejs.org/) 20.19 or newer.
+Requires [Node.js](https://nodejs.org/) 22.12 or newer.
 
 ```sh
 npm install
@@ -52,9 +52,10 @@ To try it on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the
 Other scripts:
 
 - `npm run check`: type check
+- `npm test`: tests of the game rules, saved data and levels, and whole rounds played by a simple bot
 - `npm run build`: production build into `dist/`
 
-Every push to `main` is built and published to GitHub Pages by [a GitHub Actions workflow](.github/workflows/deploy.yml).
+Every push to `main` is tested, built and published to GitHub Pages by [a GitHub Actions workflow](.github/workflows/deploy.yml). Pull requests are only tested and built.
 
 ## Built with
 
@@ -74,6 +75,7 @@ src/
   scene/   Threlte rendering: ships, enemies, bosses, effects, ground, lighting, bloom
   audio/   synthesized sound effects and music sequencer
   ui/      HUD and settings menu (HTML overlay)
+tests/     tests of the simulation and the saved data, without a browser
 ```
 
 To add a world, copy a folder in `worlds/`, change its two files and list it in `worlds/index.ts`.
