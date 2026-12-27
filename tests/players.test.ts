@@ -8,8 +8,9 @@ async function open(content: Record<string, unknown> = {}) {
   const storage = fakeStorage({ 'shmup.lang': 'en', ...content });
   vi.resetModules();
   const players = await import('../src/game/players.svelte');
-  const { RULES_ID } = await import('../src/game/rules-id');
-  return { ...players, RULES_ID, storage };
+  const { rulesId } = await import('../src/game/rules-id');
+  const { MODES } = await import('../src/game/modes');
+  return { ...players, rulesId, MODES, storage };
 }
 
 const anna = { id: 'a', name: 'Anna', avatar: '🚀', mode: 'medium' };
@@ -83,6 +84,12 @@ test('scores from older rules rank last and are not the best to beat', async () 
   expect(game.leaderboard.previousBest).toBe(100);
 });
 
-test('the rules have an id', async () => {
-  expect((await open()).RULES_ID).toMatch(/^[0-9a-f]{10}$/);
+test('changing one difficulty only turns its own scores gray', async () => {
+  const game = await open({ 'shmup.players': twoPlayers });
+  expect(game.rulesId('easy')).toMatch(/^[0-9a-f]{10}-[0-9a-z]+$/);
+  for (const mode of ['easy', 'medium', 'hard', 'brutal'] as const) game.recordScore(100, 1, mode, false);
+  expect(game.leaderboard.entries.every(game.isCurrent)).toBe(true);
+
+  game.MODES.brutal.bossGuards!.replacedAfter++;
+  expect(game.leaderboard.entries.filter((e) => !game.isCurrent(e)).map((e) => e.mode)).toEqual(['brutal']);
 });

@@ -7,11 +7,12 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 /**
  * The files that decide how a round plays, besides the level.ts of every world. Not in here:
- * looks, effects and texts, because changing those must not turn existing scores gray.
+ * looks, effects and texts, because changing those must not turn existing scores gray, and modes.ts,
+ * which only counts for the difficulty that was changed.
  */
 const RULE_FILES = ['config', 'world', 'enemies', 'patterns', 'waves', 'bosses', 'director', 'worlds/index'].map((f) => `${f}.ts`);
 
-/** Fills in RULES_ID (see src/game/rules-id.ts) from the files that define the gameplay. */
+/** Fills in the shared part of the rules id (see src/game/rules-id.ts) from the files that define the gameplay. */
 function rulesId(): Plugin {
   let files: string[] = [];
   return {

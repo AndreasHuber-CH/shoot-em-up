@@ -37,7 +37,7 @@ Before a big gameplay change, a few unit tests for `World` are worth the evening
 
 - **Atmosphere per world** (S each): a starfield behind the Orbital Station, embers drifting up in the Volcano, snow over the Frozen Sea.
 - **Warp between worlds** (S): stretched stars and a white-out, instead of the cross-fade.
-- **Tuning by play-testing** (S): go through colors, bloom and music level of each world, the difficulty of each boss, and the four difficulties (`MODES` in `src/game/config.ts`).
+- **Tuning by play-testing** (S): go through colors, bloom and music level of each world, the difficulty of each boss, and the four difficulties (`src/game/modes.ts`).
 
 ## 2. Weapons and power-ups
 

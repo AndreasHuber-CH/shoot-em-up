@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { MODES } from '../src/game/modes';
 import { players, selectPlayer } from '../src/game/players.svelte';
 import { clearSavedRound, pauseAndSave, restoreRound } from '../src/game/save';
 import { DT, fakeStorage, newWorld, seedRandom, startRound, steer } from './helpers';
@@ -76,6 +77,21 @@ test('a paused round comes back the same, for whoever was playing', () => {
   input.press('KeyP');
   for (let i = 0; i < 60; i++) world.update(DT);
   expect(world.state).toBe('playing');
+});
+
+test('only a change to its own difficulty makes a round unusable', () => {
+  saveRound(); // on hard
+  const restored = () => {
+    const { world } = newWorld();
+    restoreRound(world);
+    return world.state === 'paused';
+  };
+  const { brutal, hard } = MODES;
+  MODES.brutal = { ...brutal, lives: 9 };
+  expect(restored()).toBe(true);
+  MODES.hard = { ...hard, lives: 9 };
+  expect(restored()).toBe(false);
+  Object.assign(MODES, { brutal, hard });
 });
 
 test('a saved round can be cleared', () => {

@@ -2,10 +2,10 @@
  * Keeps a paused round in this browser, so it survives when the page is reloaded. Phones do that
  * on their own: they drop pages in the background to free memory.
  *
- * This lives outside world.ts on purpose, since every change there starts a new RULES_ID.
+ * This lives outside world.ts on purpose, since every change there turns all scores gray.
  */
 import { players, selectPlayer } from './players.svelte';
-import { RULES_ID } from './rules-id';
+import { rulesId } from './rules-id';
 import type { World } from './world';
 
 const STORAGE_KEY = 'shmup.round';
@@ -45,7 +45,7 @@ export function pauseAndSave(world: World) {
   const fields = fieldsOf(world);
   const round = Object.fromEntries(FIELDS.map((k) => [k, fields[k]]));
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ rules: RULES_ID, playerId: players.currentId, round }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ rules: rulesId(world.mode), playerId: players.currentId, round }));
   } catch {
     // storage blocked or full: the round just lasts as long as the page
   }
@@ -64,7 +64,7 @@ export function restoreRound(world: World) {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     // A round from another version of the game may not fit this one.
-    if (saved?.rules !== RULES_ID) return;
+    if (!saved || saved.rules !== rulesId(saved.round.mode)) return;
     const fields = fieldsOf(world);
     const fits = (k: string) =>
       typeof saved.round?.[k] === typeof fields[k] && Array.isArray(saved.round[k]) === Array.isArray(fields[k]);

@@ -3,7 +3,7 @@
  */
 import { MODE_LIST, type Mode } from './config';
 import { t } from './i18n.svelte';
-import { RULES_ID } from './rules-id';
+import { rulesId } from './rules-id';
 
 export interface Player {
   id: string;
@@ -132,7 +132,7 @@ function rankOne(entries: ScoreEntry[]) {
 
 /** Made with the version of the game that's running now. */
 export function isCurrent(e: ScoreEntry) {
-  return e.rules === RULES_ID;
+  return e.rules === rulesId(e.mode);
 }
 
 export function currentPlayer() {
@@ -181,7 +181,7 @@ export function recordScore(score: number, level: number, mode: Mode, won: boole
     ...leaderboard.entries.filter((e) => e.playerId === playerId && e.mode === mode && isCurrent(e)).map((e) => e.score),
   );
   if (score <= 0) return;
-  const entry = { id: newId(), playerId, name, avatar, score, level, mode, won, rules: RULES_ID, date: Date.now() };
+  const entry = { id: newId(), playerId, name, avatar, score, level, mode, won, rules: rulesId(mode), date: Date.now() };
   leaderboard.entries = rank([...leaderboard.entries, entry]);
   if (leaderboard.entries.some((e) => e.id === entry.id)) leaderboard.latestId = entry.id;
   write(SCORES_KEY, leaderboard.entries);
