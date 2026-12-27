@@ -130,25 +130,47 @@ const GUARD = {
 
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
 
-/** The first ones arrive beside the boss, later ones come in from the side of the screen. */
+/**
+ * How the first ones arrive: hidden behind the boss at first, then in a wide curve around it to
+ * their place. A Bezier curve, relative to the boss.
+ */
+const ARRIVAL = { wait: 0.8, seconds: 2.3, x: [2.5, 13, 13, GUARD.beside], z: [-9, -7, 5, GUARD.ahead] } as const;
+
+const curve = ([a, b, c, d]: readonly [number, number, number, number], u: number) =>
+  a * (1 - u) ** 3 + 3 * b * u * (1 - u) ** 2 + 3 * c * u ** 2 * (1 - u) + d * u ** 3;
+
+/** Later ones come in from the side of the screen. */
 export function spawnGuard(sim: Sim, b: Boss, side: -1 | 1) {
   const arriving = b.t === 0;
-  sim.spawnEnemy('weaver', side * (arriving ? GUARD.beside : FIELD.halfWidth + 5), arriving ? b.z : HOME_Z + 5).guard = side;
+  const x = arriving ? ARRIVAL.x[0] : FIELD.halfWidth + 5;
+  const e = sim.spawnEnemy('weaver', side * x, arriving ? b.z + ARRIVAL.z[0] : HOME_Z + 5);
+  e.guard = side;
+  e.stage = arriving ? 0 : 1;
 }
 
-/** Follows the boss, sways a little and advances now and then. */
+/** Stage 0 is the arrival. In stage 1, it follows the boss, sways a little and advances now and then. */
 export function moveGuard(e: Enemy, b: Boss, dt: number) {
-  if (b.t === 0) {
-    e.t = 0;
-    e.z = b.z;
-    return;
+  const before = e.x;
+  if (e.stage === 0) {
+    e.stageT += dt;
+    const k = Math.max(0, Math.min(1, (e.stageT - ARRIVAL.wait) / ARRIVAL.seconds));
+    const u = k * k * (3 - 2 * k);
+    e.x = clamp(b.x + e.guard * curve(ARRIVAL.x, u), FIELD.halfWidth + 1.5);
+    e.z = b.z + curve(ARRIVAL.z, u);
+    if (k === 1) {
+      e.stage = 1;
+      e.t = 0;
+    }
+  } else {
+    const x = clamp(b.x + e.guard * (GUARD.beside + Math.sin(e.t * 1.3)), FIELD.halfWidth);
+    // Where the boss leaves no room at the edge of the screen, it gets out of the way to the front.
+    const missing = Math.max(0, GUARD.beside - Math.abs(x - b.x));
+    const z = b.z + GUARD.ahead + missing * 1.5 + (GUARD.advance / 2) * (1 - Math.cos(e.t * 0.8));
+    e.x += clamp((x - e.x) * 3, 14) * dt;
+    e.z += clamp((Math.min(GUARD.maxZ, z) - e.z) * 3, 8) * dt;
   }
-  const x = clamp(b.x + e.guard * (GUARD.beside + Math.sin(e.t * 1.3)), FIELD.halfWidth);
-  // Where the boss leaves no room at the edge of the screen, it gets out of the way to the front.
-  const missing = Math.max(0, GUARD.beside - Math.abs(x - b.x));
-  const z = b.z + GUARD.ahead + missing * 1.5 + (GUARD.advance / 2) * (1 - Math.cos(e.t * 0.8));
-  e.x += clamp((x - e.x) * 3, 14) * dt;
-  e.z += clamp((Math.min(GUARD.maxZ, z) - e.z) * 3, 8) * dt;
+  // Smoothed, for the direction it points in.
+  e.vx += ((e.x - before) / dt - e.vx) * Math.min(1, dt * 8);
 }
 
 /** An attack with the usual values for a boss; give only what's different. */

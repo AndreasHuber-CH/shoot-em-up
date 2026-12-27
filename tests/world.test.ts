@@ -173,20 +173,21 @@ describe('boss guards', () => {
     run(20, () => expect(guards()).toHaveLength(0));
   });
 
-  test.each(['hard', 'brutal'] as const)('arrive with the boss and stay beside it on %s', (mode) => {
+  test.each(['hard', 'brutal'] as const)('arrive around the boss and stay beside it on %s', (mode) => {
     const { world, run, guards, boss } = bossFight(mode);
     const { count } = MODES[mode].bossGuards!;
     let before = guards().map((e) => ({ x: e.x, z: e.z }));
     run(40, () => {
       expect(guards()).toHaveLength(count); // never more, however long they live
       guards().forEach((e, i) => {
-        expect(Math.hypot(e.x - before[i].x, e.z - before[i].z)).toBeLessThan(0.4); // no jumps
-        expect(e.z).toBeGreaterThan(boss.z - 1);
+        expect(Math.hypot(e.x - before[i].x, e.z - before[i].z)).toBeLessThan(0.6); // no jumps
+        expect(Math.abs(e.x - boss.x) > 5 || Math.abs(e.z - boss.z) > 3.5).toBe(true); // around it, not through
+        if (e.stage > 0) expect(e.z).toBeGreaterThan(boss.z - 1);
         expect(e.z).toBeLessThan(-8);
-        if (boss.t === 0) expect(Math.abs(e.x)).toBeGreaterThan(6);
       });
       before = guards().map((e) => ({ x: e.x, z: e.z }));
     });
+    expect(guards().every((e) => e.stage > 0)).toBe(true);
     expect(world.enemyBullets.length).toBeGreaterThan(0);
   });
 

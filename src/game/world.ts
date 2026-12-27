@@ -606,7 +606,7 @@ export class World implements Stage {
 
       if (e.guard && this.boss) {
         moveGuard(e, this.boss, dt);
-        if (this.boss.t > 0) this.updateGun(e, dt);
+        if (e.stage > 0) this.updateGun(e, dt);
         continue;
       }
 

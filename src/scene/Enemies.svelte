@@ -36,7 +36,10 @@
       geometry: new THREE.ConeGeometry(0.9, 2, 4),
       max: 40,
       // Points at the player (+Z) and leans into its sideways motion.
-      pose: (e, obj) => obj.rotation.set(Math.PI / 2, 0, Math.cos(e.t * 1.3 + e.phase) * 0.6),
+      pose(e, obj) {
+        const turn = e.guard ? -Math.max(-0.9, Math.min(0.9, e.vx * 0.07)) : Math.cos(e.t * 1.3 + e.phase) * 0.6;
+        obj.rotation.set(Math.PI / 2, 0, turn);
+      },
     },
     heavy: {
       geometry: new THREE.CylinderGeometry(1.5, 1.9, 0.9, 6),
