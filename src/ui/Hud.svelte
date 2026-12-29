@@ -62,6 +62,8 @@
     else if (world.state !== 'playing') input.releaseMouse();
   }
 
+  const inRound = $derived(ui.state === 'playing' || ui.state === 'paused');
+  const lost = $derived(ui.state === 'gameover' && !ui.won);
   const player = $derived(currentPlayer());
   const bossName = (rank: BossRank) => LOOKS[ui.worldIndex].bosses[rank].name[i18n.lang];
   /** Points missing to the player's best score; negative after a new record. */
@@ -121,7 +123,7 @@
 <svelte:window onkeydown={onKeyDown} />
 
 <div class={{ hud: true, still: !ui.active }}>
-  {#if ui.state === 'playing' || ui.state === 'paused'}
+  {#if inRound || ui.ending}
     <div class="top">
       <div>
         <div class="label">{T.score}</div>
@@ -158,7 +160,7 @@
     {/if}
   {/if}
 
-  {#if ui.state === 'playing' || ui.state === 'paused'}
+  {#if inRound}
     <!-- Re-created on every level change, which restarts its fade in/out animation. -->
     {#key ui.level}
       <div class={{ banner: true, hidden: ui.state === 'paused' }}>
@@ -168,13 +170,13 @@
     {/key}
   {/if}
 
-  {#if ui.state === 'playing' || ui.state === 'paused'}
+  {#if inRound || ui.ending}
     {#if ui.boss}
       <div class="boss">
         <div class="boss-name">{bossName(ui.boss)}</div>
         <div class="boss-bar"><div class="boss-health" style:transform={`scaleX(${ui.bossHealth})`}></div></div>
       </div>
-    {:else if ui.bossWarning}
+    {:else if ui.bossWarning && inRound}
       <div class={{ warning: true, hidden: ui.state === 'paused' }}>
         <div class="warning-title">⚠ {T.warning} ⚠</div>
         <div class="warning-name">{bossName(ui.bossWarning)}</div>
@@ -183,14 +185,14 @@
   {/if}
 
   <!-- These messages stay in place (hidden) while paused, or they would play again afterwards. -->
-  {#if (ui.state === 'playing' || ui.state === 'paused') && ui.pickupCount > 0}
+  {#if inRound && ui.pickupCount > 0}
     <!-- Re-created on every pickup, which restarts its animation. -->
     {#key ui.pickupCount}
       <div class={{ pickup: true, hidden: ui.state === 'paused' }} style:--glow={css(POWERUP_COLORS[ui.lastPickup])}>{T.pickup[ui.lastPickup]}</div>
     {/key}
   {/if}
 
-  {#if (ui.state === 'playing' || ui.state === 'paused') && ui.livesLost > 0}
+  {#if inRound && ui.livesLost > 0}
     <!-- Re-created on every lost life, which restarts its animations. -->
     {#key ui.livesLost}
       <div class={{ 'life-lost': true, hidden: ui.state === 'paused' }} style:color={css(COLORS.lifeLost)}>
@@ -201,6 +203,21 @@
         </div>
       </div>
     {/key}
+  {/if}
+
+  {#if ui.ending}
+    {#if !ui.won}
+      <div class="danger" style:color={css(COLORS.lifeLost)}></div>
+    {/if}
+  {/if}
+  <!-- After the last boss, VICTORY shows while the round still goes on. -->
+  {#if ui.endingTitle}
+    <div class={{ ending: true, hidden: ui.state === 'paused' }}>
+      <h2 class={{ lost }}>{lost ? T.gameOver : T.victory}</h2>
+      {#if ui.won}
+        <p>{kv(T.livesBonus, `${ui.lives} × ${LIFE_BONUS}`)}</p>
+      {/if}
+    </div>
   {/if}
 
   {#if dialog?.kind === 'settings'}
@@ -261,8 +278,8 @@
         {T.endRound}{ui.touch ? '' : ' (Q)'}
       </button>
     </div>
-  {:else if ui.state === 'gameover'}
-    <div class="overlay">
+  {:else if ui.state === 'gameover' && !ui.ending}
+    <div class="overlay results">
       <h2>{ui.won ? T.victory : T.gameOver}</h2>
       <p class="result-name">{player.avatar} {player.name}</p>
       <p class="result">{T.level} {ui.level} · <span class="score">{fmt(ui.score)}</span></p>
@@ -504,6 +521,48 @@
     justify-content: center;
     background: rgba(5, 4, 12, 0.45);
     text-align: center;
+  }
+
+  .results {
+    animation: appear 0.5s ease-out;
+  }
+
+  @keyframes appear {
+    0% {
+      opacity: 0;
+    }
+  }
+
+  .ending {
+    position: absolute;
+    top: 36%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    animation: ending 0.7s ease-out;
+    will-change: transform, opacity;
+  }
+
+  .ending h2 {
+    font-size: clamp(40px, 11vmin, 88px);
+  }
+
+  .ending .lost {
+    color: #fff;
+    text-shadow:
+      0 0 10px #ff1f3d,
+      0 0 34px #ff1f3d;
+  }
+
+  @keyframes ending {
+    0% {
+      opacity: 0;
+      transform: scale(1.8);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   h1,

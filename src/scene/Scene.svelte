@@ -6,6 +6,7 @@
   import { COLORS, WORLD, type PowerUpKind } from '../game/config';
   import { ringRadius, type Debris, type Particle, type Ring, type Scorch } from '../game/effects';
   import type { Bullet, PowerUp } from '../game/entities';
+  import type { Finale } from '../game/finale';
   import { settings, ui } from '../game/ui.svelte';
   import type { World } from '../game/world';
   import Atmosphere from './Atmosphere.svelte';
@@ -18,16 +19,18 @@
   import PlayerShip from './PlayerShip.svelte';
   import { powerUpTexture } from './powerups';
 
-  let { world }: { world: World } = $props();
+  let { world, finale }: { world: World; finale: Finale } = $props();
 
   // Step the simulation once per frame. Capping dt avoids huge jumps after a tab switch.
   const { task: worldTask } = useTask('world', (dt) => {
-    world.update(Math.min(dt, 1 / 30));
+    finale.update(Math.min(dt, 1 / 30));
     for (const s of world.sounds) sfx.play(s.type, s.x);
     music.update(world.state, world.difficulty, world.worldIndex, world.bossPresent || !!world.announcedBoss);
     ui.state = world.state;
     ui.mode = world.mode;
     ui.won = world.won;
+    ui.ending = finale.running;
+    ui.endingTitle = finale.titleShown;
     ui.score = world.score;
     ui.multiplier = Math.round(world.multiplier * 10) / 10;
     ui.doubles = world.doubles;
@@ -38,7 +41,7 @@
     ui.bossHealth = world.boss ? world.boss.hp / world.boss.maxHp : 0;
     ui.bossWarning = world.announcedBoss;
     ui.settingsOpen = world.settingsOpen;
-    ui.menuReady = world.menuReady;
+    ui.menuReady = finale.menuReady;
     ui.weapon = world.player.weapon;
     ui.lastPickup = world.lastPickup;
     ui.pickupCount = world.pickupCount;
@@ -60,7 +63,7 @@
   });
 
   // svelte-ignore state_referenced_locally
-  setGameContext({ world, worldTask });
+  setGameContext({ world, finale, worldTask });
 
   // ---- camera: follow + screen shake
 
@@ -94,7 +97,7 @@
 
       // Follow the player while playing; glide back to center on menus.
       const p = world.player;
-      const active = world.state === 'playing' || world.state === 'paused';
+      const active = world.state === 'playing' || world.state === 'paused' || (finale.running && !world.won);
       followGoal.set(active ? p.x * FOLLOW_X : 0, 0, active ? (p.z - 5) * FOLLOW_Z : 0);
       follow.lerp(followGoal, 1 - Math.exp(-FOLLOW_SMOOTHING * dt));
 

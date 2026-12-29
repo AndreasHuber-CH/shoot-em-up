@@ -40,6 +40,9 @@ export class FakeInput {
   wasPressed(...codes: string[]) {
     return codes.some((c) => this.pressed.has(c));
   }
+  consume(code: string) {
+    this.pressed.delete(code);
+  }
   endFrame() {
     this.pressed.clear();
   }

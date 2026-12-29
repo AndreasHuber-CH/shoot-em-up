@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import * as THREE from 'three';
+  import { BREAKUP_TIME, breakupAge, flight, isLastBoss, LOOSE_PARTS } from '../game/breakup';
   import { BOSS } from '../game/config';
   import type { Boss } from '../game/entities';
   import { LOOKS, type BossLook, type BossPart, type BossShape } from '../game/worlds';
@@ -60,6 +61,36 @@
     return b ? PIECES[b.world][b.rank][shape] : NONE;
   };
 
+  const WHITE_HOT = new THREE.Color(2.5, 2.2, 1.8);
+  /** Seconds before the final explosion in which the core shrinks, as if drawing breath. */
+  const IMPLOSION = 0.3;
+
+  /** The last boss: parts fly off, while the core gets hotter and bigger. */
+  function writeBreakup(b: Boss, part: BossPart, mirrored: boolean, base: THREE.Color, obj: THREE.Object3D, color: THREE.Color) {
+    const age = breakupAge(b);
+    const k = age / BREAKUP_TIME;
+    const loose = LOOSE_PARTS.find((p) => p.part === part && p.mirrored === mirrored);
+    const t = loose ? age - loose.tornAt : -1;
+    if (loose && t >= 0) {
+      const at = flight(loose, t);
+      obj.position.set(b.x + at.x, at.y, b.z + at.z);
+      obj.rotation.x += t * 4;
+      obj.rotation.z += t * (mirrored ? 6 : -6);
+      if (age >= loose.explodesAt) obj.scale.setScalar(0);
+      color.copy(base);
+      return;
+    }
+    const implosion = Math.max(0, 1 - (BREAKUP_TIME - age) / IMPLOSION);
+    const swell = (1 + 0.25 * k) * (1 - 0.6 * implosion);
+    obj.position.multiplyScalar(swell);
+    obj.scale.multiplyScalar(swell);
+    obj.position.x += b.x + (Math.random() - 0.5) * 0.6 * k;
+    obj.position.z += b.z + (Math.random() - 0.5) * 0.6 * k;
+    // Pulses faster and faster.
+    const pulse = 0.5 + 0.5 * Math.sin(age * (6 + 5 * k));
+    color.copy(base).lerp(WHITE_HOT, Math.max(implosion, pulse * (0.15 + 0.6 * k)));
+  }
+
   function write({ part, mirrored, color: base }: Piece, obj: THREE.Object3D, color: THREE.Color) {
     const b = world.boss as Boss;
     const [x, y, z] = part.at;
@@ -74,6 +105,7 @@
       obj.rotation.set(rx, mirrored ? -ry : ry, mirrored ? -rz : rz, 'XYZ');
     }
     obj.scale.set(...part.size);
+    if (b.dying > 0 && isLastBoss(b)) return writeBreakup(b, part, mirrored, base, obj, color);
     obj.position.x += b.x;
     obj.position.z += b.z;
     hullColor(color, base, b);

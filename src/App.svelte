@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { music } from './audio/music';
   import { sfx } from './audio/sfx';
+  import { Finale } from './game/finale';
   import { Input } from './game/input';
   import { i18n, toggleLang } from './game/i18n.svelte';
   import { recordScore } from './game/players.svelte';
@@ -18,6 +19,7 @@
 
   const input = new Input();
   const world = new World(input);
+  const finale = new Finale(world, input);
   restoreRound(world);
 
   // Esc releases a captured mouse. The browser keeps that key press to itself, so pause here.
@@ -117,7 +119,7 @@
   <!-- Portrait play area, like a classic vertical shooter. -->
   <div class="stage">
     <Canvas shadows renderMode="always">
-      <Scene {world} />
+      <Scene {world} {finale} />
     </Canvas>
     <Hud {world} {input} />
   </div>

@@ -9,6 +9,10 @@ export const ui = $state({
   mode: 'medium' as Mode,
   /** The round ended with a victory. */
   won: false,
+  /** The round just ended: the ship explodes or flies off before the results come up. */
+  ending: false,
+  /** GAME OVER or VICTORY is written over the ending. */
+  endingTitle: false,
   score: 0,
   /** What points are multiplied with, to one decimal. */
   multiplier: 1,

@@ -1,26 +1,67 @@
 <script lang="ts">
   import { T, useTask } from '@threlte/core';
   import * as THREE from 'three';
-  import { COLORS, PLAYER, POWERUP_COLORS } from '../game/config';
+  import { COLORS, PLAYER, POWERUP_COLORS, WORLD } from '../game/config';
   import { getGameContext } from './context';
 
-  const { world, worldTask } = getGameContext();
+  const { world, finale, worldTask } = getGameContext();
 
-  let ship = $state<THREE.Group>();
+  let hull = $state<THREE.Group>();
+  let hullMaterial = $state<THREE.MeshStandardMaterial>();
   let flame = $state<THREE.Mesh>();
   let shield = $state<THREE.Mesh>();
   let shieldTime = 0;
   let muzzles = $state<(THREE.Mesh | undefined)[]>([]);
 
+  const HULL_GLOW = 0.22;
+
+  /** Both wings are parts of their own, so they can break off. They turn around their middle. */
+  const wings = ([-1, 1] as const).map((side) => ({
+    side,
+    middle: new THREE.Vector3(side * 0.8, 0, 0.45),
+    velocity: new THREE.Vector3(),
+    lost: false,
+  }));
+  let wingGroups = $state<(THREE.Group | undefined)[]>([]);
+  const WING_GRAVITY = 14;
+
+  function moveWings(dt: number) {
+    wings.forEach((wing, i) => {
+      const group = wingGroups[i];
+      if (!group || !hull) return;
+      const { side, velocity } = wing;
+      const lost = finale.wingLost(side);
+      if (lost && !wing.lost) velocity.set(side * 5, 6, 1).applyQuaternion(hull.quaternion);
+      wing.lost = lost;
+      if (!lost) {
+        // In its place on the ship.
+        group.position.copy(wing.middle).applyQuaternion(hull.quaternion).add(hull.position);
+        group.quaternion.copy(hull.quaternion);
+        group.visible = hull.visible;
+        return;
+      }
+      // Tumbles to the ground and then scrolls away with it.
+      group.visible = world.state === 'gameover';
+      if (group.position.y > WORLD.groundY + 0.15) {
+        velocity.y -= WING_GRAVITY * dt;
+        group.position.addScaledVector(velocity, dt);
+        group.rotateZ(-side * 5 * dt);
+        group.rotateX(3 * dt);
+      } else group.position.z += WORLD.scrollSpeed * dt;
+    });
+  }
+
   useTask(
     (dt) => {
-      if (!ship) return;
+      if (!hull) return;
       const p = world.player;
       const blinking = p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0;
-      const alive = world.state === 'playing' || world.state === 'paused' || (world.state === 'gameover' && world.won);
-      ship.visible = alive && !blinking;
-      ship.position.set(p.x, 0, p.z);
-      ship.rotation.z = p.bank;
+      hull.visible = finale.shipVisible && !blinking;
+      hull.position.set(p.x, 0, p.z);
+      hull.rotation.set(0, finale.spin, p.bank + finale.spin * 0.4);
+      moveWings(dt * finale.speed);
+      // Flickers while it breaks apart.
+      if (hullMaterial) hullMaterial.emissiveIntensity = !finale.breaking ? HULL_GLOW : Math.random() < 0.3 ? 0.9 : 0;
       if (shield) {
         shield.visible = p.shield;
         shieldTime += dt;
@@ -52,31 +93,20 @@
 </script>
 
 <!-- The ship points towards -Z (up the screen). -->
-<T.Group bind:ref={ship}>
+<T.Group bind:ref={hull}>
   <!-- fuselage -->
   <T.Mesh rotation.x={-Math.PI / 2} castShadow>
     <T.ConeGeometry args={[0.55, 2.4, 6]} />
     <T.MeshStandardMaterial
+      bind:ref={hullMaterial}
       color={COLORS.player}
       emissive={COLORS.player}
-      emissiveIntensity={0.22}
+      emissiveIntensity={HULL_GLOW}
       flatShading
       metalness={0.3}
       roughness={0.4}
     />
   </T.Mesh>
-  <!-- wings -->
-  <T.Mesh position={[0, -0.05, 0.45]} castShadow>
-    <T.BoxGeometry args={[2.8, 0.12, 0.75]} />
-    <T.MeshStandardMaterial color="#1b6f8a" emissive={COLORS.player} emissiveIntensity={0.15} flatShading />
-  </T.Mesh>
-  <!-- wing tips -->
-  {#each [-1, 1] as side (side)}
-    <T.Mesh position={[side * 1.35, 0.15, 0.55]} castShadow>
-      <T.BoxGeometry args={[0.14, 0.4, 0.9]} />
-      <T.MeshStandardMaterial color={COLORS.player} emissive={COLORS.player} emissiveIntensity={0.8} />
-    </T.Mesh>
-  {/each}
   <!-- cockpit -->
   <T.Mesh position={[0, 0.28, -0.1]} scale={[0.7, 0.6, 1.4]}>
     <T.SphereGeometry args={[0.3, 10, 8]} />
@@ -117,3 +147,18 @@
   </T.Mesh>
   <T.PointLight position={[0, 0.4, 1.4]} color="#ff9d3c" intensity={6} distance={5} />
 </T.Group>
+
+{#each wings as { side, middle }, i (side)}
+  <T.Group bind:ref={wingGroups[i]}>
+    <!-- wing -->
+    <T.Mesh position={[side * 0.7 - middle.x, -0.05, 0]} castShadow>
+      <T.BoxGeometry args={[1.4, 0.12, 0.75]} />
+      <T.MeshStandardMaterial color="#1b6f8a" emissive={COLORS.player} emissiveIntensity={0.15} flatShading />
+    </T.Mesh>
+    <!-- wing tip -->
+    <T.Mesh position={[side * 1.35 - middle.x, 0.15, 0.1]} castShadow>
+      <T.BoxGeometry args={[0.14, 0.4, 0.9]} />
+      <T.MeshStandardMaterial color={COLORS.player} emissive={COLORS.player} emissiveIntensity={0.8} />
+    </T.Mesh>
+  </T.Group>
+{/each}

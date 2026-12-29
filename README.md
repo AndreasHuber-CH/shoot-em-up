@@ -72,6 +72,8 @@ src/
     enemies.ts   every kind of enemy: numbers, movement, attack
     bosses.ts    runs a boss from its definition in level.ts
     patterns.ts  bullet patterns for enemies and bosses
+    finale.ts    the ending of a round, before its results
+    breakup.ts   how the last boss falls apart
   scene/   Threlte rendering: ships, enemies, bosses, effects, ground, lighting, bloom
   audio/   synthesized sound effects and music sequencer
   ui/      HUD and settings menu (HTML overlay)
