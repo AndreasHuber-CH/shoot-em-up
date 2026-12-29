@@ -1,13 +1,14 @@
 <!--
   Settings menu, opened from the start screen (ESC) or the pause screen (ENTER). Keyboard:
-  up/down picks a row, left/right changes it, ENTER/SPACE toggles, ESC goes back.
+  up/down picks a row, left/right changes it, ENTER/SPACE toggles, ESC goes back. Sound rows have
+  both: a level, and a switch that keeps it.
   The letter shortcuts (B, M, N, L) keep working everywhere and are shown per row.
 -->
 <script lang="ts">
   import { sfx } from '../audio/sfx';
   import { t, toggleLang } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
-  import { settings, ui, VOLUME_STEPS } from '../game/ui.svelte';
+  import { changeLevel, isSoundOn, settings, toggleSound, ui, VOLUME_STEPS, type SoundKind } from '../game/ui.svelte';
 
   interface Props {
     input: Input;
@@ -15,20 +16,15 @@
   }
   const { input, onclose }: Props = $props();
 
-  type VolumeKey = 'masterVolume' | 'sfxVolume' | 'musicVolume';
-  type ToggleKey = 'sound' | 'music' | 'bloom';
   type Row =
-    | { kind: 'volume'; key: VolumeKey }
-    | { kind: 'toggle'; key: ToggleKey; shortcut: string }
+    | { kind: 'sound'; key: SoundKind; shortcut: string }
+    | { kind: 'toggle'; key: 'bloom'; shortcut: string }
     | { kind: 'lang'; shortcut: string }
     | { kind: 'back' };
 
   const ROWS: Row[] = [
-    { kind: 'volume', key: 'masterVolume' },
-    { kind: 'volume', key: 'sfxVolume' },
-    { kind: 'volume', key: 'musicVolume' },
-    { kind: 'toggle', key: 'sound', shortcut: 'M' },
-    { kind: 'toggle', key: 'music', shortcut: 'N' },
+    { kind: 'sound', key: 'effects', shortcut: 'M' },
+    { kind: 'sound', key: 'music', shortcut: 'N' },
     { kind: 'toggle', key: 'bloom', shortcut: 'B' },
     { kind: 'lang', shortcut: 'L' },
     { kind: 'back' },
@@ -38,20 +34,18 @@
   const T = $derived(t());
 
   function label(row: Row) {
-    if (row.kind === 'volume' || row.kind === 'toggle') return T[row.key];
+    if (row.kind === 'sound' || row.kind === 'toggle') return T[row.key];
     if (row.kind === 'lang') return T.language;
     return T.back;
   }
 
   /** dir: -1 = left, 1 = right, 0 = activate (ENTER/SPACE). */
   function change(row: Row, dir: number) {
-    if (row.kind === 'volume') {
-      const step = dir === 0 ? 0 : dir;
-      const v = Math.max(0, Math.min(VOLUME_STEPS, settings[row.key] + step));
-      if (v === settings[row.key]) return;
-      settings[row.key] = v;
+    if (row.kind === 'sound') {
+      if (dir === 0) toggleSound(row.key);
+      else changeLevel(row.key, dir);
       // Short preview so the new effects level can be heard right away.
-      if (row.key !== 'musicVolume') setTimeout(() => sfx.play('pause'));
+      if (row.key === 'effects') setTimeout(() => sfx.play('pause'));
     } else if (row.kind === 'toggle') {
       settings[row.key] = !settings[row.key];
     } else if (row.kind === 'lang') {
@@ -87,11 +81,11 @@
     action();
   }
 
-  /** Touch / click: select the row and act on it (volume rows use their − / + buttons). */
+  /** Touch / click: select the row and act on it (sound rows also have − / + buttons). */
   function onRowTap(e: PointerEvent, i: number) {
     e.stopPropagation();
     selected = i;
-    if (ROWS[i].kind !== 'volume') change(ROWS[i], 0);
+    change(ROWS[i], 0);
   }
 
   function onStep(e: PointerEvent, i: number, dir: number) {
@@ -105,6 +99,18 @@
 
 <svelte:window onkeydown={onKeyDown} />
 
+{#snippet level(kind: SoundKind, i: number)}
+  {#if ui.touch}
+    <button class="step" onpointerdown={(e) => onStep(e, i, -1)}>−</button>
+  {:else}
+    <span class={{ bar: true, off: !isSoundOn(kind) }}>{bar(settings[`${kind}Level`])}</span>
+  {/if}
+  <span class={{ pct: true, off: !isSoundOn(kind) }}>{isSoundOn(kind) ? `${settings[`${kind}Level`] * 10}%` : T.off}</span>
+  {#if ui.touch}
+    <button class="step" onpointerdown={(e) => onStep(e, i, 1)}>+</button>
+  {/if}
+{/snippet}
+
 <div class="overlay">
   <h2>{T.settings}</h2>
   <ul>
@@ -113,22 +119,15 @@
         <span class="cursor">{i === selected ? '▸' : ''}</span>
         <span class="name">{label(row)}</span>
         <span class="value">
-          {#if row.kind === 'volume'}
-            {#if ui.touch}
-              <button class="step" onpointerdown={(e) => onStep(e, i, -1)}>−</button>
-              <span class="pct">{settings[row.key] * 10}%</span>
-              <button class="step" onpointerdown={(e) => onStep(e, i, 1)}>+</button>
-            {:else}
-              <span class="bar">{bar(settings[row.key])}</span>
-              <span class="pct">{settings[row.key] * 10}%</span>
-            {/if}
+          {#if row.kind === 'sound'}
+            {@render level(row.key, i)}
           {:else if row.kind === 'toggle'}
             <span class={{ off: !settings[row.key] }}>{settings[row.key] ? T.on : T.off}</span>
           {:else if row.kind === 'lang'}
             {T.langName}
           {/if}
         </span>
-        <span class="key">{!ui.touch && (row.kind === 'toggle' || row.kind === 'lang') ? row.shortcut : ''}</span>
+        <span class="key">{!ui.touch && 'shortcut' in row ? row.shortcut : ''}</span>
       </li>
     {/each}
   </ul>

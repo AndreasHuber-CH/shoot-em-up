@@ -8,7 +8,7 @@
   import { i18n, toggleLang } from './game/i18n.svelte';
   import { recordScore } from './game/players.svelte';
   import { clearSavedRound, pauseAndSave, restoreRound } from './game/save';
-  import { saveSettings, settings, ui, volumeGain } from './game/ui.svelte';
+  import { saveSettings, settings, soundGain, toggleSound, ui } from './game/ui.svelte';
   import { checkForUpdate } from './game/update.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
@@ -68,8 +68,8 @@
     // on any layout: on AZERTY, M sits where QWERTY has the comma.
     const key = e.key.toLowerCase();
     if (key === 'b') settings.bloom = !settings.bloom;
-    if (key === 'm') settings.sound = !settings.sound;
-    if (key === 'n') settings.music = !settings.music;
+    if (key === 'm') toggleSound('effects');
+    if (key === 'n') toggleSound('music');
     if (key === 'l') toggleLang();
   }
 
@@ -107,11 +107,8 @@
   });
 
   $effect(() => {
-    sfx.muted = !settings.sound;
-    sfx.volume = volumeGain(settings.sfxVolume);
-    sfx.setMasterVolume(volumeGain(settings.masterVolume));
-    music.setEnabled(settings.sound && settings.music);
-    music.setVolume(volumeGain(settings.musicVolume));
+    sfx.volume = soundGain('effects');
+    music.setVolume(soundGain('music'));
     saveSettings();
   });
 </script>

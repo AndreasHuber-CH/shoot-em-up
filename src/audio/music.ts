@@ -75,11 +75,10 @@ class Music {
   private started = false;
   private timer?: ReturnType<typeof setInterval>;
   private active = true;
-  private enabled = true;
   private volume = 1;
 
   private ctx?: AudioContext;
-  private out?: GainNode; // on/off + overall music volume
+  private out?: GainNode; // music volume
   private muffle?: BiquadFilterNode; // closes when paused
   private pump?: GainNode; // sidechain "pumping" for pad/bass/arp
   private delayIn?: GainNode; // echo send for the arpeggio
@@ -107,11 +106,6 @@ class Music {
     }
   }
 
-  setEnabled(on: boolean) {
-    this.enabled = on;
-    this.applyGain();
-  }
-
   /** Stop scheduling notes while the audio is suspended (see Sfx.setActive), so nothing wakes the CPU. */
   setActive(on: boolean) {
     this.active = on;
@@ -123,14 +117,14 @@ class Music {
     if (this.started && this.active) this.timer = setInterval(() => this.schedule(), TICK_MS);
   }
 
-  /** Music volume as a gain factor, 1 = as designed. */
+  /** Music volume as a gain factor, 1 = as designed, 0 = off. */
   setVolume(gain: number) {
     this.volume = gain;
     this.applyGain();
   }
 
   private get gain() {
-    return this.enabled ? 0.32 * this.volume : 0;
+    return 0.32 * this.volume;
   }
 
   private applyGain() {

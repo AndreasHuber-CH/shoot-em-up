@@ -35,6 +35,9 @@ export type SoundType =
   | 'charge'
   | 'armor';
 
+/** Balances the effects with the music, so that both sound right at the same volume setting. */
+const EFFECTS_GAIN = 0.25;
+
 /** How many copies of a sound may start within `window` seconds. */
 const DENSITY: Partial<Record<SoundType, { max: number; window: number }>> = {
   playerShot: { max: 3, window: 0.25 },
@@ -96,11 +99,8 @@ interface Output {
 const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
 
 class Sfx {
-  muted = false;
   /** Effects volume as a gain factor (1 = as designed). Scales the reverb send too. */
   volume = 1;
-  private masterGain = 1;
-  private master?: GainNode;
 
   /** Phone or tablet: shorter reverb, fewer crackles, bigger audio buffer. */
   private readonly lite = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -129,12 +129,6 @@ class Sfx {
     this.ctx = undefined;
   }
 
-  /** Overall volume (effects and music) as a gain factor, 1 = as designed. */
-  setMasterVolume(gain: number) {
-    this.masterGain = gain;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(0.7 * gain, this.ctx.currentTime, 0.05);
-  }
-
   /** Browsers only allow audio after a user gesture: call this from a key/click handler. */
   unlock() {
     if (!this.ctx) this.build();
@@ -151,7 +145,7 @@ class Sfx {
   /** @param x world X position, used for stereo panning. */
   play(type: SoundType, x = 0) {
     const ctx = this.ctx;
-    if (!ctx || this.muted || this.volume <= 0 || ctx.state !== 'running') return;
+    if (!ctx || this.volume <= 0 || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     // Density limit: drop if too many recent copies, otherwise play quieter the busier it is.
@@ -167,7 +161,7 @@ class Sfx {
 
     if (DUCKING.has(type)) this.duck(now);
 
-    this.level = level * this.volume;
+    this.level = level * this.volume * EFFECTS_GAIN;
     const gain = ctx.createGain();
     gain.gain.value = this.level;
     const pan = ctx.createStereoPanner();
@@ -479,7 +473,7 @@ class Sfx {
     compressor.attack.value = 0.005;
     compressor.release.value = 0.25;
     const master = ctx.createGain();
-    master.gain.value = 0.7 * this.masterGain;
+    master.gain.value = 0.7;
     master.connect(compressor).connect(ctx.destination);
 
     const impactBus = ctx.createGain();
@@ -516,7 +510,6 @@ class Sfx {
     }
 
     this.ctx = ctx;
-    this.master = master;
     this.impactBus = impactBus;
     this.detailBus = detailBus;
     this.reverbSend = reverbSend;

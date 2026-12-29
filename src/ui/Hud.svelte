@@ -35,7 +35,7 @@
       kv(T.shoot, T.space),
       kv(T.pause, 'P'),
       kv(T.bloom, 'B'),
-      kv(T.sound, 'M'),
+      kv(T.effects, 'M'),
       kv(T.music, 'N'),
       kv(T.language, 'L'),
     ].join('  ·  '),

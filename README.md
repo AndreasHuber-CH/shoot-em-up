@@ -19,7 +19,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 - Leaving the page pauses the round and saves it in the browser, so it can go on later, even after a reload. Animations, music and sound stop while the window is in the background, to save battery.
 - The start screen shows when the running version was built, and offers an update once a newer one is published.
 - English, French and German.
-- A settings menu with volume controls; settings are remembered in the browser.
+- A settings menu with the volume of effects and music; settings are remembered in the browser.
 
 ## Controls
 
@@ -33,7 +33,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 | Settings | Esc (start screen) or Enter (while paused) | Settings button (start screen or while paused) | Settings button (start screen or while paused) |
 | End the round (the score counts) | Q (while paused) | End round button (while paused) | End round button (while paused) |
 | Bloom on/off | B | Settings menu | Settings menu |
-| Sound on/off | M | Settings menu | Settings menu |
+| Effects on/off | M | Settings menu | Settings menu |
 | Music on/off | N | Settings menu | Settings menu |
 | Language | L | Settings menu | Settings menu |
 

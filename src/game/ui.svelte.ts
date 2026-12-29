@@ -43,17 +43,19 @@ export const ui = $state({
 
 /** Volume sliders go from 0 to this many steps. */
 export const VOLUME_STEPS = 10;
-/** The step that plays at the volume the sounds were designed for; higher boosts. */
+/** The step that plays at the volume the sounds were designed for, and the default; higher boosts. */
 const DESIGN_STEP = 8;
 
 const DEFAULTS = {
   bloom: true,
-  sound: true,
+  /** On or off. The level stays, so it's the same again afterwards. */
+  effects: true,
   music: true,
-  masterVolume: DESIGN_STEP,
-  sfxVolume: DESIGN_STEP,
-  musicVolume: DESIGN_STEP,
+  effectsLevel: DESIGN_STEP,
+  musicLevel: DESIGN_STEP,
 };
+/** The two kinds of sound, each with a switch and a level. */
+export type SoundKind = 'effects' | 'music';
 type Settings = typeof DEFAULTS;
 
 const STORAGE_KEY = 'shmup.settings';
@@ -65,6 +67,8 @@ function load(): Settings {
     for (const k of Object.keys(DEFAULTS) as (keyof Settings)[]) {
       if (typeof saved[k] === typeof DEFAULTS[k]) (out as Record<string, unknown>)[k] = saved[k];
     }
+    // From a version where "sound" switched off everything.
+    if (saved.sound === false) out.effects = out.music = false;
     return out;
   } catch {
     return { ...DEFAULTS };
@@ -84,3 +88,20 @@ export function saveSettings() {
 
 /** Slider step → gain factor. Squared, because loudness is perceived roughly that way. */
 export const volumeGain = (step: number) => (step / DESIGN_STEP) ** 2;
+
+export const isSoundOn = (kind: SoundKind) => settings[kind] && settings[`${kind}Level`] > 0;
+
+/** The volume of this kind of sound as a gain factor, 1 = as designed. */
+export const soundGain = (kind: SoundKind) => (isSoundOn(kind) ? volumeGain(settings[`${kind}Level`]) : 0);
+
+export function toggleSound(kind: SoundKind) {
+  const on = !isSoundOn(kind);
+  settings[kind] = on;
+  if (on && settings[`${kind}Level`] === 0) settings[`${kind}Level`] = DESIGN_STEP;
+}
+
+/** Turn it up (1) or down (-1) a step. This also switches it on. */
+export function changeLevel(kind: SoundKind, step: number) {
+  settings[kind] = true;
+  settings[`${kind}Level`] = Math.max(0, Math.min(VOLUME_STEPS, settings[`${kind}Level`] + step));
+}

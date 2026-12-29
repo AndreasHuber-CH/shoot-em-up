@@ -1,0 +1,54 @@
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { fakeStorage } from './helpers';
+
+afterEach(() => void vi.unstubAllGlobals());
+
+/** The module as loaded by a page with these saved settings. */
+async function load(saved?: unknown) {
+  vi.resetModules();
+  fakeStorage(saved === undefined ? {} : { 'shmup.settings': saved });
+  return import('../src/game/ui.svelte');
+}
+
+const DEFAULTS = { bloom: true, effects: true, music: true, effectsLevel: 8, musicLevel: 8 };
+const OLD = { bloom: true, sound: true, music: true, masterVolume: 8, sfxVolume: 8, musicVolume: 8 };
+
+describe('saved settings', () => {
+  test.each([
+    ['nothing', undefined, {}],
+    ['damaged', '{oops', {}],
+    ['current ones', { ...DEFAULTS, music: false, effectsLevel: 3 }, { music: false, effectsLevel: 3 }],
+    ['old ones, untouched', OLD, {}],
+    ['old ones: levels start over, bloom stays', { ...OLD, sfxVolume: 4, bloom: false }, { bloom: false }],
+    ['old ones without sound', { ...OLD, sound: false }, { effects: false, music: false }],
+    ['old ones without music', { ...OLD, music: false }, { music: false }],
+  ])('%s', async (_, saved, expected) => {
+    const { settings } = await load(saved);
+    expect({ ...settings }).toEqual({ ...DEFAULTS, ...expected });
+  });
+});
+
+describe('sound', () => {
+  test('switching off and on keeps the level', async () => {
+    const { settings, soundGain, toggleSound } = await load({ ...DEFAULTS, musicLevel: 4 });
+    toggleSound('music');
+    expect([soundGain('music'), settings.musicLevel, soundGain('effects')]).toEqual([0, 4, 1]);
+    toggleSound('music');
+    expect(soundGain('music')).toBe(0.25);
+  });
+
+  test('changing the level switches it on', async () => {
+    const { changeLevel, isSoundOn, settings, toggleSound } = await load();
+    toggleSound('effects');
+    changeLevel('effects', -1);
+    expect([isSoundOn('effects'), settings.effectsLevel]).toEqual([true, 7]);
+  });
+
+  test('0% counts as off, and switching on goes back to the default', async () => {
+    const { changeLevel, isSoundOn, settings, toggleSound } = await load();
+    for (let i = 0; i < 12; i++) changeLevel('effects', -1);
+    expect([isSoundOn('effects'), settings.effectsLevel]).toEqual([false, 0]);
+    toggleSound('effects');
+    expect([isSoundOn('effects'), settings.effectsLevel]).toEqual([true, 8]);
+  });
+});
