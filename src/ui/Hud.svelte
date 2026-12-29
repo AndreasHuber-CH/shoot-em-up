@@ -5,6 +5,7 @@
   import type { Input } from '../game/input';
   import { LOOKS } from '../game/worlds';
   import { ui } from '../game/ui.svelte';
+  import { applyUpdate, builtAt, update } from '../game/update.svelte';
   import { SKIP_ENABLED, type World } from '../game/world';
   import { currentPlayer, leaderboard, players, selectMode, selectPlayer, type Player } from '../game/players.svelte';
   import Leaderboard from './Leaderboard.svelte';
@@ -38,6 +39,10 @@
       kv(T.music, 'N'),
       kv(T.language, 'L'),
     ].join('  ·  '),
+  );
+
+  const version = $derived(
+    builtAt && new Intl.DateTimeFormat(i18n.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(builtAt)),
   );
 
   /** On-screen buttons that act like their key. */
@@ -110,6 +115,7 @@
       if (e.code === 'ArrowUp') switchMode(1);
       if (e.code === 'ArrowDown') switchMode(-1);
       if (e.code === 'Escape' && !e.repeat) openSettings();
+      if (e.key.toLowerCase() === 'u' && update.available) applyUpdate();
     } else if (ui.state === 'paused' && !ui.settingsOpen) {
       if (e.key.toLowerCase() === 'q') confirmEnd = true;
       else if (confirmEnd && e.code === 'Enter') {
@@ -245,12 +251,22 @@
           ⚙ {T.openSettingsBtn}{ui.touch ? '' : ' (ESC)'}
         </button>
       </div>
-      <p class="help">{ui.touch ? T.touchHelp : help}</p>
-      {#if !ui.touch}
-        <p class="help">{T.mouseHelp}</p>
+      <!-- The offer takes the place of the help, since small phones have no room for both. -->
+      {#if update.available}
+        <button class="btn update" onpointerdown={noFocus} onclick={applyUpdate}>
+          🔄 {T.updateAvailable}{ui.touch ? '' : ' (U)'}
+        </button>
+      {:else}
+        <p class="help">{ui.touch ? T.touchHelp : help}</p>
+        {#if !ui.touch}
+          <p class="help">{T.mouseHelp}</p>
+        {/if}
       {/if}
       {#if SKIP_ENABLED && !ui.touch}
         <p class="help dev">{T.devSkip}</p>
+      {/if}
+      {#if version}
+        <p class="version">{kv(T.version, version)}</p>
       {/if}
     </div>
   {:else if ui.state === 'paused' && ui.settingsOpen}
@@ -862,6 +878,21 @@
       opacity: 0;
       transform: translateY(-8px);
     }
+  }
+
+  .update {
+    margin: 20px 0 0;
+    font-size: 15px;
+    background: rgba(109, 255, 138, 0.16);
+    border-color: #6dff8a;
+  }
+
+  .version {
+    position: absolute;
+    bottom: 6px;
+    margin: 0;
+    font-size: 11px;
+    opacity: 0.5;
   }
 
   .dev {

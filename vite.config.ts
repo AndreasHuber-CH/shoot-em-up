@@ -38,8 +38,17 @@ function rulesId(): Plugin {
   };
 }
 
+/** Writes the time of the build into index.html (see src/game/update.svelte.ts). */
+function buildTime(): Plugin {
+  return {
+    name: 'build-time',
+    apply: 'build',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'build-time', content: new Date().toISOString() }, injectTo: 'head' }],
+  };
+}
+
 export default defineConfig({
-  plugins: [rulesId(), svelte()],
+  plugins: [rulesId(), buildTime(), svelte()],
   // Relative asset paths, so the build works from any sub-path,
   // e.g. GitHub Pages serves it under /shoot-em-up/.
   base: './',
