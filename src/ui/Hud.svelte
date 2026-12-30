@@ -5,7 +5,7 @@
   import type { Input } from '../game/input';
   import { LOOKS } from '../game/worlds';
   import { ui } from '../game/ui.svelte';
-  import { applyUpdate, builtAt, update } from '../game/update.svelte';
+  import { applyUpdate, keepsRound, update } from '../game/update.svelte';
   import { SKIP_ENABLED, type World } from '../game/world';
   import { currentPlayer, leaderboard, players, selectMode, selectPlayer, type Player } from '../game/players.svelte';
   import Leaderboard from './Leaderboard.svelte';
@@ -15,6 +15,7 @@
   import PlayerPicker from './PlayerPicker.svelte';
   import { press } from './press';
   import Settings from './Settings.svelte';
+  import { versionText } from './version';
 
   interface Props {
     world: World;
@@ -41,9 +42,7 @@
     ].join('  ·  '),
   );
 
-  const version = $derived(
-    builtAt && new Intl.DateTimeFormat(i18n.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(builtAt)),
-  );
+  const version = $derived(versionText());
 
   /** On-screen buttons that act like their key. */
   const tapKey = (code: string) => press(() => input.press(code));
@@ -73,6 +72,9 @@
   const bossName = (rank: BossRank) => LOOKS[ui.worldIndex].bosses[rank].name[i18n.lang];
   /** Points missing to the player's best score; negative after a new record. */
   const missing = $derived(leaderboard.previousBest - ui.score);
+
+  /** The update would end the paused round. */
+  const losesRound = $derived(!keepsRound(ui.mode));
 
   /** The pause screen asks whether to really end the round. */
   let confirmEnd = $state(false);
@@ -118,6 +120,7 @@
       if (e.key.toLowerCase() === 'u' && update.available) applyUpdate();
     } else if (ui.state === 'paused' && !ui.settingsOpen) {
       if (e.key.toLowerCase() === 'q') confirmEnd = true;
+      else if (e.key.toLowerCase() === 'u' && !e.repeat && !confirmEnd && update.available) applyUpdate();
       else if (confirmEnd && e.code === 'Enter') {
         input.consume(e.code); // so it doesn't also open the settings
         world.endRound();
@@ -293,6 +296,14 @@
       <button class="btn danger-btn" onpointerdown={noFocus} onclick={() => (confirmEnd = true)}>
         {T.endRound}{ui.touch ? '' : ' (Q)'}
       </button>
+      <div class="offer">
+        {#if update.available}
+          <button class={['btn', 'update', { 'danger-btn': losesRound }]} onpointerdown={noFocus} onclick={applyUpdate}>
+            🔄 {T.updateAvailable}{ui.touch ? '' : ' (U)'}
+          </button>
+          <p class={{ loses: losesRound }}>{losesRound ? `⚠ ${T.updateLosesRound}` : T.updateKeepsRound}</p>
+        {/if}
+      </div>
     </div>
   {:else if ui.state === 'gameover' && !ui.ending}
     <div class="overlay results">
@@ -883,8 +894,25 @@
   .update {
     margin: 20px 0 0;
     font-size: 15px;
+  }
+
+  .update:not(.danger-btn) {
     background: rgba(109, 255, 138, 0.16);
     border-color: #6dff8a;
+  }
+
+  /* Always as high as with an update, so the buttons don't move away under a finger when one is found. */
+  .offer {
+    min-height: 100px;
+    text-align: center;
+  }
+
+  .offer p {
+    font-size: 13px;
+  }
+
+  .loses {
+    color: #ff8093;
   }
 
   .version {

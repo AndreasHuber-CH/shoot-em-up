@@ -5,7 +5,7 @@
  *   doesn't change with commits that don't affect the game.
  * - a hash of the numbers of this difficulty in modes.ts, so tuning one leaves the others alone.
  */
-import { MODES, type Mode } from './modes';
+import { MODES, type Mode } from './modes.ts'; // with its extension, since vite.config.ts loads this file too
 
 const SHARED = '__RULES_ID__';
 
@@ -16,4 +16,7 @@ function hash(text: string) {
   return (h >>> 0).toString(36);
 }
 
-export const rulesId = (mode: Mode) => `${SHARED}-${hash(JSON.stringify(MODES[mode]))}`;
+/** The id for a given shared part. The build uses this too, see vite.config.ts. */
+export const rulesIdFrom = (shared: string, mode: Mode) => `${shared}-${hash(JSON.stringify(MODES[mode]))}`;
+
+export const rulesId = (mode: Mode) => rulesIdFrom(SHARED, mode);

@@ -4,7 +4,8 @@ const RUNNING = '2026-12-30T12:00:00.000Z';
 const NEWER = '2026-12-30T12:05:00.000Z';
 const OLDER = '2026-12-30T11:00:00.000Z';
 
-const page = (time: string) => `<head><meta name="build-time" content="${time}"></head>`;
+const page = (time: string, rules = '') =>
+  `<head><meta name="rules" content="${rules}"><meta name="build-time" content="${time}"></head>`;
 const answer = (html: string, ok = true) => vi.fn(async () => ({ ok, text: async () => html }));
 
 /** The module as loaded by a page that was built at this time. */
@@ -40,7 +41,7 @@ test('an error page is no update', async () => {
   expect(update.available).toBe(false);
 });
 
-test('checks at most once per minute, and again after being offline', async () => {
+test('does not check again at once, but later, and again after being offline', async () => {
   const { checkForUpdate, update } = await load();
   const offline = vi.fn(() => Promise.reject(new Error('offline')));
   vi.stubGlobal('fetch', offline);
@@ -49,7 +50,7 @@ test('checks at most once per minute, and again after being offline', async () =
   expect(offline).toHaveBeenCalledTimes(1);
 
   vi.stubGlobal('fetch', answer(page(NEWER)));
-  vi.advanceTimersByTime(61_000);
+  vi.advanceTimersByTime(11_000);
   await checkForUpdate();
   expect(update.available).toBe(true);
 });
@@ -60,4 +61,20 @@ test('never checks in development', async () => {
   vi.stubGlobal('fetch', fetch);
   await checkForUpdate();
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test('tells which rounds can go on after the update', async () => {
+  const { checkForUpdate, keepsRound } = await load();
+  const { rulesId } = await import('../src/game/rules-id');
+  vi.stubGlobal('fetch', answer(page(NEWER, `easy:${rulesId('easy')} hard:other`)));
+  await checkForUpdate();
+  expect(keepsRound('easy')).toBe(true);
+  expect(keepsRound('hard')).toBe(false);
+  expect(keepsRound('medium')).toBe(false); // not mentioned
+
+  // An even newer version changes the rules while the first update is still on offer.
+  vi.stubGlobal('fetch', answer(page('2026-12-30T12:10:00.000Z', 'easy:other')));
+  vi.advanceTimersByTime(11_000);
+  await checkForUpdate();
+  expect(keepsRound('easy')).toBe(false);
 });

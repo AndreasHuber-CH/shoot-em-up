@@ -9,14 +9,11 @@
   import { recordScore } from './game/players.svelte';
   import { clearSavedRound, pauseAndSave, restoreRound } from './game/save';
   import { saveSettings, settings, soundGain, toggleSound, ui } from './game/ui.svelte';
-  import { checkForUpdate } from './game/update.svelte';
+  import { watchForUpdate } from './game/update.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
   import AudioDebug from './ui/AudioDebug.svelte';
   import Hud from './ui/Hud.svelte';
-
-  /** Milliseconds between checks for a new version while the menu stays open. */
-  const UPDATE_INTERVAL = 5 * 60_000;
 
   /** Add ?debug to the URL to see audio diagnostics, e.g. on a phone. */
   const debug = new URLSearchParams(location.search).has('debug');
@@ -93,12 +90,9 @@
     if (ui.state === 'gameover') untrack(() => recordScore(ui.score, ui.level, ui.mode, ui.won));
   });
 
-  // Only in the menu, where an update interrupts nothing.
+  // Wherever an update is offered. Coming back to an old tab ends up on one of these screens, so it checks at once.
   $effect(() => {
-    if (ui.state !== 'menu' || !ui.active) return;
-    untrack(checkForUpdate);
-    const timer = setInterval(checkForUpdate, UPDATE_INTERVAL);
-    return () => clearInterval(timer);
+    if ((ui.state === 'menu' || ui.state === 'paused') && ui.active) return untrack(watchForUpdate);
   });
 
   $effect(() => {

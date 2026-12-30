@@ -9,6 +9,7 @@
   import { t, toggleLang } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
   import { changeLevel, isSoundOn, settings, toggleSound, ui, VOLUME_STEPS, type SoundKind } from '../game/ui.svelte';
+  import { versionText } from './version';
 
   interface Props {
     input: Input;
@@ -32,6 +33,8 @@
 
   let selected = $state(0);
   const T = $derived(t());
+
+  const version = $derived(versionText());
 
   function label(row: Row) {
     if (row.kind === 'sound' || row.kind === 'toggle') return T[row.key];
@@ -131,6 +134,9 @@
       </li>
     {/each}
   </ul>
+  {#if version}
+    <p class="version">{T.version}{T.colon}{version}</p>
+  {/if}
   {#if !ui.touch}
     <p class="nav">{T.menuNav}{ui.state === 'paused' ? `  ·  ${T.menuNavResume}` : ''}</p>
   {/if}
@@ -237,6 +243,12 @@
   .key:not(:empty) {
     border: 1px solid rgba(255, 255, 255, 0.5);
     padding: 1px 4px;
+  }
+
+  .version {
+    margin: 14px 0 0;
+    font-size: 12px;
+    opacity: 0.7;
   }
 
   .nav {

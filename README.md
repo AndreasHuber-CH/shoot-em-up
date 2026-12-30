@@ -17,7 +17,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 - Synthesized sound effects and a generated synthwave soundtrack that changes with each world.
 - Several players can share a device, each with a name and an avatar, and compete on a top-10 leaderboard per difficulty, where everyone keeps at least their best score. It is stored in the browser only. Scores from before a change to the gameplay are grayed out and rank below newer ones.
 - Leaving the page pauses the round and saves it in the browser, so it can go on later, even after a reload. Animations, music and sound stop while the window is in the background, to save battery.
-- The start screen shows when the running version was built, and offers an update once a newer one is published.
+- The start screen and the settings show when the running version was built. The start screen and the pause screen offer an update once a newer one is published. On the pause screen, the offer is green if the round can go on afterwards, and red if it would be lost because the rules changed.
 - English, French and German.
 - A settings menu with the volume of effects and music; settings are remembered in the browser.
 
@@ -55,6 +55,12 @@ Other scripts:
 - `npm run check`: type check
 - `npm test`: tests of the game rules, saved data and levels, and whole rounds played by a simple bot
 - `npm run build`: production build into `dist/`
+
+To try the update offer, which only works in a build:
+
+1. Run `npm run build`, then `npm run preview`, and open the address it prints. Start a round and pause it.
+2. Run `npm run build` in a second terminal, then switch to another tab and back (at least 10 seconds after pausing). The offer is green.
+3. For a red one, change a number in `src/game/config.ts` before building, for example `fallSpeed`. Undo it afterwards.
 
 Every push to `main` is tested, built and published to GitHub Pages by [a GitHub Actions workflow](.github/workflows/deploy.yml). Pull requests are only tested and built.
 
