@@ -16,7 +16,7 @@ export interface Player {
 export interface ScoreEntry {
   id: string;
   playerId: string;
-  /** Copied from the player, so the entry survives when the player is deleted. */
+  /** Copied from the player, since older entries can belong to players who were deleted. */
   name: string;
   avatar: string;
   score: number;
@@ -175,11 +175,13 @@ export function updatePlayer(id: string, name: string, avatar: string) {
   write(SCORES_KEY, leaderboard.entries);
 }
 
-/** Their scores stay on the leaderboard. */
+/** Also removes all their scores, which frees their places on the leaderboard. */
 export function removePlayer(id: string) {
   if (players.list.length <= 1) return;
   players.list = players.list.filter((p) => p.id !== id);
   selectPlayer(currentPlayer().id);
+  leaderboard.entries = leaderboard.entries.filter((e) => e.playerId !== id);
+  write(SCORES_KEY, leaderboard.entries);
 }
 
 /** Call once when a game ends. */

@@ -121,3 +121,18 @@ test('changing one difficulty only turns its own scores gray', async () => {
   game.MODES.brutal.bossGuards!.replacedAfter++;
   expect(game.leaderboard.entries.filter((e) => !game.isCurrent(e)).map((e) => e.mode)).toEqual(['brutal']);
 });
+
+test('deleting a player removes all their scores, but nobody else\'s', async () => {
+  const game = await open({ 'shmup.players': twoPlayers });
+  for (const mode of ['easy', 'hard'] as const) for (const score of [100, 200]) game.recordScore(score, 1, mode, false);
+  game.selectPlayer('b');
+  game.recordScore(50, 1, 'hard', false);
+
+  game.removePlayer('a');
+  expect(game.leaderboard.entries).toMatchObject([{ playerId: 'b', score: 50 }]);
+  expect(JSON.parse(game.storage.get('shmup.scores')!)).toEqual(game.leaderboard.entries);
+
+  game.removePlayer('b'); // the last player can't be deleted
+  expect(game.players.list).toHaveLength(1);
+  expect(game.leaderboard.entries).toHaveLength(1);
+});

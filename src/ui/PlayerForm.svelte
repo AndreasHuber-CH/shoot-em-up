@@ -31,6 +31,9 @@
   // svelte-ignore state_referenced_locally
   let avatar = $state(player?.avatar ?? unused ?? AVATARS[0]);
   let confirmDelete = $state(false);
+  let askedAt = 0;
+  /** Milliseconds before the second tap counts, so a double tap doesn't delete anything. */
+  const CONFIRM_DELAY = 600;
   let field = $state<HTMLInputElement>();
 
   onMount(() => {
@@ -52,8 +55,10 @@
   function remove() {
     if (!confirmDelete) {
       confirmDelete = true;
+      askedAt = performance.now();
       return;
     }
+    if (performance.now() - askedAt < CONFIRM_DELAY) return;
     removePlayer(player!.id);
     onclose();
   }
@@ -103,7 +108,13 @@
     <button class="save" disabled={!name.trim()} onpointerdown={press(save)}>{T.save}</button>
   </div>
   {#if player && players.list.length > 1}
-    <button class="delete" onpointerdown={press(remove)}>{confirmDelete ? T.confirmDelete : T.deletePlayer}</button>
+    <button class="delete" onpointerdown={press(remove)}>
+      {#if confirmDelete}
+        {T.confirmDelete}<span class="warning">⚠ {T.scoresDeleted}</span>
+      {:else}
+        {T.deletePlayer}
+      {/if}
+    </button>
   {/if}
 </div>
 
@@ -208,5 +219,11 @@
     color: #ff8f9f;
     background: none;
     border: 0;
+  }
+
+  .warning {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
   }
 </style>
