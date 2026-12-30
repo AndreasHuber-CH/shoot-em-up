@@ -107,6 +107,10 @@ export const leaderboard = $state({
   latestId: null as string | null,
   /** The player's best score at this difficulty before the game that just ended, 0 if there was none in this version. */
   previousBest: 0,
+  /** If that game didn't make it onto the board: the lowest score it would have had to beat, otherwise 0. */
+  toBeat: 0,
+  /** It didn't make it, but a lower or older score is on the board, because it's the best of its player. */
+  keptLower: false,
 });
 
 function rank(entries: ScoreEntry[]) {
@@ -120,15 +124,22 @@ function rank(entries: ScoreEntry[]) {
  */
 function rankOne(entries: ScoreEntry[]) {
   const sorted = [...entries].sort((a, b) => Number(isCurrent(b)) - Number(isCurrent(a)) || b.score - a.score);
-  // There are fewer players than rows (MAX_PLAYERS < LEADERBOARD_SIZE), so these always fit.
-  const keep = new Set<ScoreEntry>();
-  for (const p of players.list) {
-    const best = sorted.find((e) => e.playerId === p.id);
-    if (best) keep.add(best);
-  }
+  const keep = bestOfEach(sorted);
   for (const e of sorted) if (keep.size < LEADERBOARD_SIZE) keep.add(e);
   return sorted.filter((e) => keep.has(e));
 }
+
+/**
+ * The best score of every player, which always stays on the board. There are fewer players than rows
+ * (MAX_PLAYERS < LEADERBOARD_SIZE), so these always fit and leave room for others.
+ * @param sorted the scores of one difficulty, best first
+ */
+function bestOfEach(sorted: ScoreEntry[]) {
+  return new Set(players.list.map((p) => sorted.find((e) => e.playerId === p.id)).filter((e) => e !== undefined));
+}
+
+/** Rounded down, so it only says 100 when the target is reached. */
+export const percentOf = (score: number, target: number) => Math.floor((score * 100) / target);
 
 /** Made with the version of the game that's running now. */
 export function isCurrent(e: ScoreEntry) {
@@ -175,6 +186,8 @@ export function removePlayer(id: string) {
 export function recordScore(score: number, level: number, mode: Mode, won: boolean) {
   const { id: playerId, name, avatar } = currentPlayer();
   leaderboard.latestId = null;
+  leaderboard.toBeat = 0;
+  leaderboard.keptLower = false;
   // rank() keeps every player's best score on the board, so it can be looked up there.
   leaderboard.previousBest = Math.max(
     0,
@@ -184,5 +197,11 @@ export function recordScore(score: number, level: number, mode: Mode, won: boole
   const entry = { id: newId(), playerId, name, avatar, score, level, mode, won, rules: rulesId(mode), date: Date.now() };
   leaderboard.entries = rank([...leaderboard.entries, entry]);
   if (leaderboard.entries.some((e) => e.id === entry.id)) leaderboard.latestId = entry.id;
+  else {
+    const board = leaderboard.entries.filter((e) => e.mode === mode);
+    const safe = bestOfEach(board);
+    leaderboard.toBeat = Math.min(...board.filter((e) => !safe.has(e)).map((e) => e.score));
+    leaderboard.keptLower = board.some((e) => !isCurrent(e) || e.score < score);
+  }
   write(SCORES_KEY, leaderboard.entries);
 }

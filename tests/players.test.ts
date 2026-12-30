@@ -68,7 +68,35 @@ test('stronger players push nobody off the board', async () => {
   expect(game.leaderboard.entries.at(-1)).toMatchObject({ playerId: 'a', score: 10 });
 
   game.recordScore(20, 1, 'hard', false); // not good enough
-  expect(game.leaderboard.latestId).toBeNull();
+  // 700 is what a better score would push out. The 10 is safe, although it's lower.
+  expect(game.leaderboard).toMatchObject({ latestId: null, toBeat: 700, keptLower: true });
+  game.recordScore(700, 1, 'hard', false); // a tie isn't enough either
+  expect(game.leaderboard).toMatchObject({ latestId: null, toBeat: 700, keptLower: true });
+
+  game.recordScore(701, 1, 'hard', false);
+  expect(game.leaderboard).toMatchObject({ latestId: expect.any(String), toBeat: 0, keptLower: false });
+});
+
+test('knows what a score had to beat when the whole board is better', async () => {
+  const game = await open({ 'shmup.players': twoPlayers });
+  for (let i = 1; i <= 10; i++) game.recordScore(i * 100, 1, 'hard', false);
+  game.recordScore(50, 1, 'hard', false);
+  expect(game.leaderboard).toMatchObject({ latestId: null, toBeat: 100, keptLower: false });
+  game.recordScore(0, 1, 'hard', false);
+  expect(game.leaderboard).toMatchObject({ latestId: null, toBeat: 0, keptLower: false });
+});
+
+test('an old best score that stays on the board counts as lower', async () => {
+  const game = await open({ 'shmup.players': twoPlayers, 'shmup.scores': [{ ...oldScore, mode: 'hard', won: false }] });
+  game.selectPlayer('b');
+  for (let i = 1; i <= 10; i++) game.recordScore(i * 100, 1, 'hard', false);
+  game.recordScore(50, 1, 'hard', false);
+  expect(game.leaderboard).toMatchObject({ latestId: null, toBeat: 200, keptLower: true });
+});
+
+test('percentages are rounded down', async () => {
+  const { percentOf } = await open();
+  expect([percentOf(999, 1000), percentOf(1000, 1000), percentOf(29, 100), percentOf(0, 5)]).toEqual([99, 100, 29, 0]);
 });
 
 test('scores from older rules rank last and are not the best to beat', async () => {

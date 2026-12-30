@@ -48,6 +48,9 @@
       </li>
     {/each}
   </ol>
+  {#if !switchable && leaderboard.keptLower}
+    <p class="note">{T.bestStays}</p>
+  {/if}
   {#if entries.some((e) => !isCurrent(e))}
     <p class="note">{T.oldScores}</p>
   {/if}

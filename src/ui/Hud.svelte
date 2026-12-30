@@ -7,7 +7,7 @@
   import { ui } from '../game/ui.svelte';
   import { applyUpdate, keepsRound, update } from '../game/update.svelte';
   import { SKIP_ENABLED, type World } from '../game/world';
-  import { currentPlayer, leaderboard, players, selectMode, selectPlayer, type Player } from '../game/players.svelte';
+  import { currentPlayer, leaderboard, percentOf, players, selectMode, selectPlayer, type Player } from '../game/players.svelte';
   import Leaderboard from './Leaderboard.svelte';
   import ModePicker from './ModePicker.svelte';
   import { MODE_COLORS } from './modes';
@@ -316,11 +316,13 @@
       {#if missing < 0}
         <p class="best new">⭐ {T.newBest} ⭐</p>
       {:else if leaderboard.previousBest > 0}
-        <p class="best">
-          {kv(T.personalBest, String(leaderboard.previousBest))}{missing > 0
-            ? ` · ${T.toGo.replace('{n}', String(missing))}`
-            : ''}
-        </p>
+        <div class="shares">
+          <p><b>{percentOf(ui.score, leaderboard.previousBest)}%</b>{T.ofBest}</p>
+          {#if leaderboard.toBeat > 0}
+            <!-- The same score as the lowest one isn't enough, so this never says 100%. -->
+            <p><b>{Math.min(99, percentOf(ui.score, leaderboard.toBeat))}%</b>{T.ofTop}</p>
+          {/if}
+        </div>
       {/if}
       <Leaderboard initial={ui.mode} />
       <button class="btn next" disabled={!ui.menuReady} onpointerdown={noFocus} onclick={() => input.press('Enter')}>
@@ -717,11 +719,62 @@
     font-size: 13px;
   }
 
+  .shares {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin: 0 0 6px;
+  }
+
+  .shares p {
+    margin: 0;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    text-align: center;
+  }
+
+  .shares b {
+    display: block;
+    font-size: 24px;
+    line-height: 1.1;
+    color: #fff27a;
+  }
+
   .best.new {
     font-size: 18px;
     font-weight: bold;
     color: #fff27a;
     animation: new-best 0.6s ease-out;
+  }
+
+  /* Very small phones: a full leaderboard with its notes needs every pixel. */
+  @media (max-width: 350px) {
+    .results h2 {
+      margin-bottom: 2px;
+      font-size: 22px;
+    }
+
+    .results .result-name,
+    .results .result {
+      font-size: 15px;
+    }
+
+    .results .shares {
+      margin-bottom: 2px;
+    }
+
+    .results .shares b {
+      font-size: 18px;
+    }
+
+    .results :global(.note) {
+      margin-top: 2px;
+    }
+
+    .results .next {
+      margin: 6px 0 0;
+      padding: 8px 20px;
+    }
   }
 
   @keyframes new-best {
