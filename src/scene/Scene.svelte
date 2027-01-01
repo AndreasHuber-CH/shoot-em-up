@@ -15,7 +15,7 @@
   import { aimCamera, CAMERA, CAMERA_POS, CAMERA_TARGET, followOf } from './camera';
   import { setGameContext } from './context';
   import Enemies from './Enemies.svelte';
-  import { flying, flyingGlow } from './fog';
+  import { flying, glowMaterial } from './fog';
   import Ground from './Ground.svelte';
   import Instances from './Instances.svelte';
   import PlayerShip from './PlayerShip.svelte';
@@ -133,16 +133,7 @@
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     return g;
   }
-  const trailMaterial = (hex: number, k: number) =>
-    flyingGlow(
-      new THREE.MeshBasicMaterial({
-        color: glow(hex, k),
-        vertexColors: true,
-        blending: THREE.AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
+  const trailMaterial = (hex: number, k: number) => glowMaterial({ color: glow(hex, k), vertexColors: true });
   const trailGeo = trailGeometry();
   const playerTrailMat = trailMaterial(COLORS.playerBullet, 0.55);
   const enemyTrailMat = trailMaterial(COLORS.enemyBullet, 0.5);
@@ -157,11 +148,7 @@
   const writeEnemyTrail = (b: Bullet, obj: THREE.Object3D) => writeTrail(b, obj, 0.5, 1.8);
 
   const particleGeo = new THREE.OctahedronGeometry(0.22, 0);
-  const particleMat = flyingGlow(new THREE.MeshBasicMaterial({
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    transparent: true,
-  }));
+  const particleMat = glowMaterial();
 
   const writePlayerBullet = (b: Bullet, obj: THREE.Object3D) => {
     obj.position.set(b.x, 0, b.z);
@@ -198,12 +185,7 @@
   // ---- explosion effects
 
   const ringGeo = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
-  const ringMat = flyingGlow(new THREE.MeshBasicMaterial({
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  }));
+  const ringMat = glowMaterial({ side: THREE.DoubleSide });
   function writeRing(r: Ring, obj: THREE.Object3D, color: THREE.Color) {
     const t = 1 - r.life / r.maxLife; // 0 → 1
     obj.position.set(r.x, 0.1, r.z);

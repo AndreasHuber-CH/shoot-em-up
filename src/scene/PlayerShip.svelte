@@ -3,7 +3,7 @@
   import * as THREE from 'three';
   import { COLORS, FIELD, PLAYER, POWERUP_COLORS, WORLD } from '../game/config';
   import { getGameContext } from './context';
-  import { flying, flyingGlow } from './fog';
+  import { flying, glowMaterial } from './fog';
 
   const { world, finale, worldTask } = getGameContext();
 
@@ -14,11 +14,14 @@
   let shieldTime = 0;
   let muzzles = $state<(THREE.Mesh | undefined)[]>([]);
 
+  const muzzleMaterial = glowMaterial({ color: new THREE.Color(3, 2.6, 1.2) });
+  const shieldMaterial = glowMaterial({ color: POWERUP_COLORS.shield, wireframe: true, opacity: 0.18 });
+
   const HULL_GLOW = 0.22;
 
   /** Around the ship while nothing can hit it. Bright in the middle; additive blending hides the black rim. */
   let halo = $state<THREE.Mesh>();
-  let haloMaterial = $state<THREE.MeshBasicMaterial>();
+  const haloMaterial = glowMaterial({ color: COLORS.player, vertexColors: true });
   let haloTime = 0;
   const haloGeo = haloGeometry(2.8);
   function haloGeometry(radius: number) {
@@ -97,7 +100,7 @@
       // After a lost life they fly faster than the slowed down game, or they wouldn't get anywhere.
       moveWings(world.state === 'paused' ? 0 : dt * (setback.active ? 0.8 : finale.speed));
       const strength = haloStrength(dt);
-      if (halo && haloMaterial) {
+      if (halo) {
         halo.visible = strength > 0;
         haloMaterial.opacity = strength;
       }
@@ -168,40 +171,18 @@
     <T.Mesh
       bind:ref={muzzles[i]}
       position={[side * PLAYER.gunOffsetX, 0.05, -1.05]}
+      material={muzzleMaterial}
       visible={false}
     >
       <T.OctahedronGeometry args={[0.22, 0]} />
-      <T.MeshBasicMaterial oncreate={(m) => void flyingGlow(m)}
-        color={[3, 2.6, 1.2]}
-        blending={THREE.AdditiveBlending}
-        transparent
-        depthWrite={false}
-      />
     </T.Mesh>
   {/each}
   <!-- shield bubble, while one is active -->
-  <T.Mesh bind:ref={shield} visible={false}>
+  <T.Mesh bind:ref={shield} material={shieldMaterial} visible={false}>
     <T.IcosahedronGeometry args={[1.9, 1]} />
-    <T.MeshBasicMaterial oncreate={(m) => void flyingGlow(m)}
-      color={POWERUP_COLORS.shield}
-      wireframe
-      blending={THREE.AdditiveBlending}
-      transparent
-      opacity={0.18}
-      depthWrite={false}
-    />
   </T.Mesh>
   <!-- glow while nothing can hit the ship -->
-  <T.Mesh bind:ref={halo} geometry={haloGeo} position={[0, -0.3, 0]} visible={false}>
-    <T.MeshBasicMaterial oncreate={(m) => void flyingGlow(m)}
-      bind:ref={haloMaterial}
-      color={COLORS.player}
-      vertexColors
-      blending={THREE.AdditiveBlending}
-      transparent
-      depthWrite={false}
-    />
-  </T.Mesh>
+  <T.Mesh bind:ref={halo} geometry={haloGeo} material={haloMaterial} position={[0, -0.3, 0]} visible={false} />
 </T.Group>
 
 <T.PointLight bind:ref={engineLight} color="#ff9d3c" intensity={6} distance={5} />

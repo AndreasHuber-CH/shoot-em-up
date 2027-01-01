@@ -25,7 +25,12 @@ function patch<M extends THREE.Material>(material: M, mix: string) {
 export const flying = <M extends THREE.Material>(material: M) => patch(material, 'fogColor, fogFactor * flyingFog )');
 
 /**
- * The same for additive blending. Here the fog only takes light away: its color would be added to the
- * picture, even where the effect itself is black and should be invisible.
+ * A material for light in the air, such as trails and flames: it's added to the picture, so black is
+ * invisible. Here the fog only takes light away. Its color would be added too, even where the effect
+ * itself is black.
  */
-export const flyingGlow = <M extends THREE.Material>(material: M) => patch(material, 'vec3( 0.0 ), fogFactor * flyingFog )');
+export const glowMaterial = (look: THREE.MeshBasicMaterialParameters = {}) =>
+  patch(
+    new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, ...look }),
+    'vec3( 0.0 ), fogFactor * flyingFog )',
+  );

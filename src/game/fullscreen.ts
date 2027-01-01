@@ -1,4 +1,4 @@
-/** Full screen while playing, if it's switched on in the settings and makes the game bigger. See App.svelte. */
+/** Full screen while playing, if it's switched on in the settings and makes the game bigger. See take-over.svelte.ts. */
 import { innerHeight, innerWidth, outerWidth } from 'svelte/reactivity/window';
 
 const page = typeof document === 'undefined' ? null : document;

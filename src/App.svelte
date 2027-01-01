@@ -4,11 +4,11 @@
   import { music } from './audio/music';
   import { sfx } from './audio/sfx';
   import { Finale } from './game/finale';
-  import { enterFullscreen, fullscreenHelps, isFullscreen, leaveFullscreen } from './game/fullscreen';
   import { Input } from './game/input';
   import { i18n, toggleLang } from './game/i18n.svelte';
   import { recordScore } from './game/players.svelte';
   import { clearSavedRound, pauseAndSave, restoreRound } from './game/save';
+  import { createTakeOver } from './game/take-over.svelte';
   import { saveSettings, settings, soundGain, toggleSound, ui } from './game/ui.svelte';
   import { watchForUpdate } from './game/update.svelte';
   import { World } from './game/world';
@@ -23,47 +23,15 @@
   const world = new World(input);
   const finale = new Finale(world, input);
   restoreRound(world);
-
-  // Esc releases a captured mouse. The browser keeps that key press to itself, so pause here.
-  input.onMouseReleased = () => pauseAndSave(world);
+  const { takeMouse, takeBoth, toggleFullscreen, onFullscreenChange } = createTakeOver(world, input);
   onDestroy(() => input.dispose());
-
-  /** The mouse steers next to the keyboard. The browser may refuse at first, so every key press and click tries again. */
-  async function useMouse() {
-    if (ui.state !== 'playing' || ui.touch || input.mouse) return;
-    await input.captureMouse();
-    if (world.state !== 'playing') input.releaseMouse();
-  }
-
-  /** It also stays during the ending, but not on the menus. */
-  const wantsFullscreen = $derived(settings.fullscreen && (ui.state === 'playing' || (ui.ending && ui.state !== 'paused')));
-
-  /** Decided when play starts or goes on, so turning the phone doesn't switch in the middle of it. */
-  let fullscreenPays = false;
-
-  /** Mouse first: switching to full screen uses up the click or key press that the browser asks for. */
-  async function takeOver() {
-    await useMouse();
-    if (!fullscreenPays || !settings.fullscreen || ui.state !== 'playing') return;
-    await enterFullscreen();
-    if (!wantsFullscreen) leaveFullscreen(); // paused in the meantime
-  }
-
-  function toggleFullscreen() {
-    if (isFullscreen() || fullscreenHelps()) settings.fullscreen = !settings.fullscreen;
-  }
-
-  /** The player closed it, for example with Esc or a swipe. Pause, or it would come back at the next touch. */
-  function onFullscreenChange() {
-    if (!isFullscreen() && wantsFullscreen) pauseAndSave(world);
-  }
 
   function onPointer(e: PointerEvent) {
     if (e.type === 'pointerdown') {
       ui.touch = e.pointerType !== 'mouse';
       ui.active = true; // in case the browser didn't report the focus
-      useMouse();
-    } else takeOver(); // browsers allow full screen only once the finger is lifted
+      takeMouse();
+    } else takeBoth(); // browsers allow full screen only once the finger is lifted
     if (ui.active) sfx.unlock(); // iOS only unlocks audio inside a touch/click handler
   }
 
@@ -84,7 +52,7 @@
     sfx.unlock(); // audio may only start after a user gesture
     ui.touch = false;
     if (e.repeat) return;
-    if (e.code !== 'KeyP' && e.code !== 'Escape') takeOver(); // these two are about to pause
+    if (e.code !== 'KeyP' && e.code !== 'Escape') takeBoth(); // these two are about to pause
     // Toggles go by the letter printed on the key (e.key), so they match the help text
     // on any layout: on AZERTY, M sits where QWERTY has the comma.
     const key = e.key.toLowerCase();
@@ -97,22 +65,6 @@
 
   $effect(() => {
     document.documentElement.lang = i18n.lang;
-  });
-
-  // The mouse steers while playing, but the menus need its pointer.
-  $effect(() => {
-    if (ui.state === 'playing') untrack(useMouse);
-    else input.releaseMouse();
-  });
-
-  // The menus are for quickly doing something else, so they give the screen back.
-  $effect(() => {
-    if (wantsFullscreen) {
-      untrack(() => {
-        fullscreenPays = isFullscreen() || fullscreenHelps();
-        takeOver();
-      });
-    } else leaveFullscreen();
   });
 
   // Only a paused round is kept: once it goes on or ends, the saved one is out of date.

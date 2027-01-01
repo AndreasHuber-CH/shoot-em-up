@@ -92,9 +92,9 @@ export class Effects {
   blastLight = { x: 0, z: 0, power: 0 };
   /** Screen shake amount, 0..1. The camera shakes by trauma², so small hits stay subtle. */
   trauma = 0;
-  /** Fractional particles carried over between frames for the engine trail. */
   /** No trail behind the ship, because it isn't there. */
   engineOff = false;
+  /** Fractional particles carried over between frames for the engine trail. */
   private trailAcc = 0;
 
   addTrauma(amount: number) {
