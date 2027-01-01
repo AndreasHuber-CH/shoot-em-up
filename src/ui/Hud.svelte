@@ -72,6 +72,9 @@
   const bossName = (rank: BossRank) => LOOKS[ui.worldIndex].bosses[rank].name[i18n.lang];
   /** Points missing to the player's best score; negative after a new record. */
   const missing = $derived(leaderboard.previousBest - ui.score);
+  const ofBest = $derived(percentOf(ui.score, leaderboard.previousBest));
+  /** The same score as the lowest one isn't enough for the leaderboard, so this never says 100%. */
+  const ofTop = $derived(leaderboard.toBeat > 0 ? Math.min(99, percentOf(ui.score, leaderboard.toBeat)) : 0);
 
   /** The update would end the paused round. */
   const losesRound = $derived(!keepsRound(ui.mode));
@@ -317,10 +320,10 @@
         <p class="best new">⭐ {T.newBest} ⭐</p>
       {:else if leaderboard.previousBest > 0}
         <div class="shares">
-          <p><b>{percentOf(ui.score, leaderboard.previousBest)}%</b>{T.ofBest}</p>
-          {#if leaderboard.toBeat > 0}
-            <!-- The same score as the lowest one isn't enough, so this never says 100%. -->
-            <p><b>{Math.min(99, percentOf(ui.score, leaderboard.toBeat))}%</b>{T.ofTop}</p>
+          <p><b>{ofBest}%</b>{T.ofBest}</p>
+          <!-- Only if it's the closer goal: a new personal best always makes the leaderboard. -->
+          {#if ofTop > ofBest}
+            <p><b>{ofTop}%</b>{T.ofTop}</p>
           {/if}
         </div>
       {/if}
