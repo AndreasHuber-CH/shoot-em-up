@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import * as THREE from 'three';
-  import { BREAKUP_TIME, breakupAge, flight, isLastBoss, LOOSE_PARTS } from '../game/breakup';
+  import { breakupAge, breakupOf, flight, placeOf, type Breakup } from '../game/breakup';
   import { BOSS } from '../game/config';
   import type { Boss } from '../game/entities';
   import { LOOKS, type BossLook, type BossPart, type BossShape } from '../game/worlds';
@@ -65,14 +65,14 @@
   /** Seconds before the final explosion in which the core shrinks, as if drawing breath. */
   const IMPLOSION = 0.3;
 
-  /** The last boss: parts fly off, while the core gets hotter and bigger. */
-  function writeBreakup(b: Boss, part: BossPart, mirrored: boolean, base: THREE.Color, obj: THREE.Object3D, color: THREE.Color) {
-    const age = breakupAge(b);
-    const k = age / BREAKUP_TIME;
-    const loose = LOOSE_PARTS.find((p) => p.part === part && p.mirrored === mirrored);
+  /** An end boss: parts fly off, while the core gets hotter and bigger. */
+  function writeBreakup(b: Boss, breakup: Breakup, { part, mirrored, color: base }: Piece, obj: THREE.Object3D, color: THREE.Color) {
+    const age = breakupAge(b, breakup);
+    const k = age / breakup.time;
+    const loose = breakup.parts.find((p) => p.part === part && p.mirrored === mirrored);
     const t = loose ? age - loose.tornAt : -1;
     if (loose && t >= 0) {
-      const at = flight(loose, t);
+      const at = flight(loose, b, t);
       obj.position.set(b.x + at.x, at.y, b.z + at.z);
       obj.rotation.x += t * 4;
       obj.rotation.z += t * (mirrored ? 6 : -6);
@@ -80,7 +80,7 @@
       color.copy(base);
       return;
     }
-    const implosion = Math.max(0, 1 - (BREAKUP_TIME - age) / IMPLOSION);
+    const implosion = Math.max(0, 1 - (breakup.time - age) / IMPLOSION);
     const swell = (1 + 0.25 * k) * (1 - 0.6 * implosion);
     obj.position.multiplyScalar(swell);
     obj.scale.multiplyScalar(swell);
@@ -91,21 +91,17 @@
     color.copy(base).lerp(WHITE_HOT, Math.max(implosion, pulse * (0.15 + 0.6 * k)));
   }
 
-  function write({ part, mirrored, color: base }: Piece, obj: THREE.Object3D, color: THREE.Color) {
+  function write(piece: Piece, obj: THREE.Object3D, color: THREE.Color) {
+    const { part, mirrored, color: base } = piece;
     const b = world.boss as Boss;
-    const [x, y, z] = part.at;
+    const { x, z, angle } = placeOf(part, mirrored, b);
     const [rx, ry, rz] = part.turn ?? [0, 0, 0];
-    if (part.orbit) {
-      // The opposite side of the circle.
-      const a = part.orbit * b.t + (mirrored ? Math.PI : 0);
-      obj.position.set(x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a));
-      obj.rotation.set(rx, ry + a, rz, 'YXZ');
-    } else {
-      obj.position.set(mirrored ? -x : x, y, z);
-      obj.rotation.set(rx, mirrored ? -ry : ry, mirrored ? -rz : rz, 'XYZ');
-    }
+    obj.position.set(x, part.at[1], z);
+    if (part.orbit) obj.rotation.set(rx, ry + angle, rz, 'YXZ');
+    else obj.rotation.set(rx, mirrored ? -ry : ry, mirrored ? -rz : rz, 'XYZ');
     obj.scale.set(...part.size);
-    if (b.dying > 0 && isLastBoss(b)) return writeBreakup(b, part, mirrored, base, obj, color);
+    const breakup = b.dying > 0 && breakupOf(b);
+    if (breakup) return writeBreakup(b, breakup, piece, obj, color);
     obj.position.x += b.x;
     obj.position.z += b.z;
     hullColor(color, base, b);

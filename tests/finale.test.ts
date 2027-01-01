@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import { BREAKUP_TIME, LOOSE_PARTS } from '../src/game/breakup';
+import { breakupOf, flight, placeOf } from '../src/game/breakup';
 import { BOSS } from '../src/game/config';
 import { Finale, LOST, VICTORY_TITLE, WON } from '../src/game/finale';
 import type { Input } from '../src/game/input';
 import { WORLDS } from '../src/game/worlds';
 import { DT, inner, seedRandom, startRound } from './helpers';
+
+/** How the very last boss falls apart. */
+const LAST = breakupOf({ world: WORLDS.length - 1, rank: 'end' })!;
 
 beforeEach(() => seedRandom(1));
 
@@ -89,26 +92,30 @@ describe('the last boss', () => {
 
   test('takes longer to fall apart than others, and its parts explode before it does', () => {
     const { world, run } = destroy();
-    run(BREAKUP_TIME - 0.1);
+    run(LAST.time - 0.1);
     expect(world.boss).not.toBeNull();
     run(0.2);
     expect(world.boss).toBeNull();
-    expect(Math.max(...LOOSE_PARTS.map((p) => p.explodesAt))).toBeLessThan(BREAKUP_TIME);
+    expect(Math.max(...LAST.parts.map((p) => p.explodesAt))).toBeLessThan(LAST.time);
   });
 
   test('other bosses take the usual time', () => {
-    const { world, run } = round();
-    world.spawnBoss('end');
-    inner(world).damageBoss(world.boss!, Infinity);
-    run(BOSS.deathTime + 0.1);
-    expect(world.boss).toBeNull();
+    for (const rank of ['mid', 'end'] as const) {
+      const { world, run } = round();
+      world.spawnBoss(rank);
+      inner(world).damageBoss(world.boss!, Infinity);
+      run(BOSS.deathTime - 0.1);
+      expect(world.boss).not.toBeNull();
+      run(0.2);
+      expect(world.boss).toBeNull();
+    }
   });
 
   test('is celebrated at once, while its item can still be caught, with a single fanfare', () => {
     const { world, finale, run } = destroy();
     let fanfares = 0;
     const count = () => (fanfares += world.sounds.filter((s) => s.type === 'victory').length);
-    run(BREAKUP_TIME + 0.1, count);
+    run(LAST.time + 0.1, count);
     expect(world.powerUps).toHaveLength(1);
     const { particles } = world.effects;
     run(VICTORY_TITLE + 0.1, count);
@@ -124,7 +131,7 @@ describe('the last boss', () => {
 
   test('VICTORY waits while something could still destroy the ship', () => {
     const { world, finale, run } = destroy();
-    run(BREAKUP_TIME + 0.1);
+    run(LAST.time + 0.1);
     const e = world.spawnEnemy('heavy', 9, -20);
     run(VICTORY_TITLE + 0.2);
     expect(finale.titleShown).toBe(false);
@@ -152,4 +159,46 @@ test('a round given up on the pause screen goes straight to the results', () => 
   world.endRound();
   run(DT);
   expect([world.state, finale.running, finale.shipVisible]).toEqual(['gameover', false, false]);
+});
+
+describe('how bosses fall apart', () => {
+  const ENDS = WORLDS.map((w, world) => ({ name: w.look.name.en, world, breakup: breakupOf({ world, rank: 'end' })! }));
+
+  test.each(ENDS)('$name: all loose parts explode before the core', ({ world, breakup }) => {
+    const last = world === WORLDS.length - 1;
+    expect(breakup).toMatchObject({ last, time: last ? 3.8 : BOSS.deathTime });
+    expect(breakup.parts).toHaveLength(last ? 6 : 4);
+    for (const p of breakup.parts) {
+      expect(p.tornAt).toBeGreaterThan(0);
+      expect(p.explodesAt).toBeGreaterThan(p.tornAt);
+      expect(p.explodesAt).toBeLessThan(breakup.time - 0.2);
+    }
+  });
+
+  test('bosses in the middle of a world just explode', () => {
+    for (const { world } of ENDS) expect(breakupOf({ world, rank: 'mid' })).toBeNull();
+  });
+
+  test('every part is torn off where it was, and flies outwards', () => {
+    for (const { breakup } of ENDS) {
+      for (const p of breakup.parts) {
+        for (const t of [0, 1.3, 7]) {
+          const { x, z } = placeOf(p.part, p.mirrored, { t });
+          expect(flight(p, { t }, 0)).toEqual({ x, y: p.part.at[1], z });
+          const later = flight(p, { t }, 0.5);
+          expect(Math.hypot(later.x, later.z - 0.75)).toBeGreaterThan(Math.hypot(x, z) + 2);
+        }
+      }
+    }
+  });
+
+  test('every loose part makes an explosion when it comes off and another one at the end', () => {
+    const { world, run } = round();
+    world.script.waveCd = 99;
+    world.spawnBoss('end');
+    inner(world).damageBoss(world.boss!, Infinity);
+    let sounds = 0;
+    run(BOSS.deathTime - 0.1, () => (sounds += world.sounds.filter((s) => s.type === 'explosionSmall').length));
+    expect(sounds).toBe(8);
+  });
 });

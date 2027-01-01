@@ -10,7 +10,7 @@
  * For the World, the round is over at once and the score is settled. This only looks good, so it
  * lives outside world.ts on purpose, since every change there turns all scores gray.
  */
-import { BREAKUP_TIME, breakupAge, flight, isLastBoss, LOOSE_PARTS } from './breakup';
+import { breakupAge, breakupOf, flight, type Breakup } from './breakup';
 import { BOSS, COLORS, POWERUP_COLORS, WORLD } from './config';
 import type { Boss } from './entities';
 import type { Input } from './input';
@@ -135,17 +135,18 @@ export class Finale {
     const { world, setback } = this;
     const step = dt * this.speed;
     if (this.shown && !this.menuReady) this.input.consume('Enter');
-    const boss = world.state === 'playing' && world.boss && isLastBoss(world.boss) && world.boss.dying > 0 ? world.boss : null;
-    const age = boss ? breakupAge(boss) : 0;
-    if (boss) {
+    const boss = world.state === 'playing' && world.boss && world.boss.dying > 0 ? world.boss : null;
+    const breakup = boss && breakupOf(boss);
+    const age = breakup ? breakupAge(boss, breakup) : 0;
+    if (breakup?.last) {
       // The World counts down its usual time. Giving back a part of every step stretches it.
-      boss.dying += step * (1 - BOSS.deathTime / BREAKUP_TIME);
-      boss.popCd += step * 0.5; // fewer small blasts, or they would hide the parts
+      boss!.dying += step * (1 - BOSS.deathTime / breakup.time);
+      boss!.popCd += step * 0.5; // fewer small blasts, or they would hide the parts
     }
     setback.before(step);
     world.update(step);
     setback.after(dt);
-    if (boss && world.state === 'playing') this.breakBoss(boss, age);
+    if (breakup && world.state === 'playing') this.breakBoss(boss!, breakup, age);
 
     if (world.state !== 'gameover') {
       this.over = this.shown = false;
@@ -182,29 +183,31 @@ export class Finale {
     if (this.breaking) for (const q of world.effects.particles) q.life *= 0.4;
   }
 
-  /** Explosions for everything that happened to the last boss in this step. */
-  private breakBoss(b: Boss, before: number) {
+  /** Explosions for everything that happened to a boss that falls apart in this step. The last one gets bigger ones. */
+  private breakBoss(b: Boss, { last, time, parts }: Breakup, before: number) {
     const { world } = this;
     const { effects } = world;
     const { color, glow } = LOOKS[b.world].bosses[b.rank];
-    const now = world.boss ? breakupAge(b) : BREAKUP_TIME;
-    const reached = (time: number) => before < time && now >= time;
+    const now = world.boss ? breakupAge(b, { last, time, parts }) : time;
+    const reached = (at: number) => before < at && now >= at;
+    const size = last ? 1 : 0.7;
 
-    for (const p of LOOSE_PARTS) {
+    for (const p of parts) {
       if (reached(p.tornAt)) {
-        effects.blast(b.x + p.x, b.z + p.z, glow, 0.9);
-        effects.addTrauma(0.35);
-        world.sound('explosionSmall', b.x + p.x);
+        const at = flight(p, b, 0);
+        effects.blast(b.x + at.x, b.z + at.z, glow, 0.9 * size);
+        effects.addTrauma(0.35 * size);
+        world.sound('explosionSmall', b.x + at.x);
       }
       if (reached(p.explodesAt)) {
-        const at = flight(p, p.explodesAt - p.tornAt);
-        effects.blast(b.x + at.x, b.z + at.z, color, 1.3);
-        effects.addTrauma(0.2);
+        const at = flight(p, b, p.explodesAt - p.tornAt);
+        effects.blast(b.x + at.x, b.z + at.z, color, 1.3 * size);
+        effects.addTrauma(0.2 * size);
         world.sound('explosionSmall', b.x + at.x);
       }
     }
 
-    if (world.boss) return;
+    if (world.boss || !last) return;
     // On top of the explosion that every boss gets.
     effects.blast(b.x, b.z, glow, 4.5, true);
     effects.ring(b.x, b.z, color, 26, 1.3);

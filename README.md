@@ -10,7 +10,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 - ×2 items double the points for everything you destroy, up to ×16. The multiplier then sinks back towards ×1, so catch the next one in time.
 - Six themed worlds, one per level: Neon City, Desert Canyon, Frozen Sea, Orbital Station, Volcano and Alien Jungle. Sky, light, scenery, enemy colors and music cross-fade from one world to the next.
 - Each level follows a script: waves, a mid-boss, harder waves and an end boss that must be defeated. The waves are picked at random from a list of their world, so no two rounds are the same.
-- Twelve bosses, two per world, with a health bar and attacks that change as they lose health: fans, rings, spirals, walls with a gap, rain and more. On Hard and Brutal, wingmen stay at their side and are replaced when destroyed.
+- Twelve bosses, two per world, with a health bar and attacks that change as they lose health: fans, rings, spirals, walls with a gap, rain and more. The boss at the end of a world falls apart when it's destroyed. On Hard and Brutal, wingmen stay at their side and are replaced when destroyed.
 - Three enemy types that appear everywhere, plus one special enemy per world, such as a sniper that shows where it will shoot, or a pod that splits when hit. On Brutal, the special enemies of all worlds mix.
 - Power-ups dropped by enemies: weapon upgrades (twin shot up to a wide spread), a shield that absorbs one hit, a bomb that clears the screen, and extra lives. Losing a life costs one weapon level, but clears the screen and gives you a short break until the next ship arrives.
 - Bloom glow, muzzle flashes, bullet and engine trails, screen shake, debris and scorch marks.
