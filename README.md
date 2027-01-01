@@ -35,7 +35,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 | Bloom on/off | B | Settings menu | Settings menu |
 | Effects on/off | M | Settings menu | Settings menu |
 | Music on/off | N | Settings menu | Settings menu |
-| Full screen while playing on/off (where the browser supports it) | F | Settings menu | Settings menu |
+| Full screen while playing on/off (only offered where it makes the game at least 10% bigger, so not on an upright phone) | F | Settings menu | Settings menu |
 | Language | L | Settings menu | Settings menu |
 
 ## Run it locally

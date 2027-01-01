@@ -4,7 +4,7 @@
   import { music } from './audio/music';
   import { sfx } from './audio/sfx';
   import { Finale } from './game/finale';
-  import { canFullscreen, enterFullscreen, isFullscreen, leaveFullscreen } from './game/fullscreen';
+  import { enterFullscreen, fullscreenHelps, isFullscreen, leaveFullscreen } from './game/fullscreen';
   import { Input } from './game/input';
   import { i18n, toggleLang } from './game/i18n.svelte';
   import { recordScore } from './game/players.svelte';
@@ -38,12 +38,19 @@
   /** It also stays during the ending, but not on the menus. */
   const wantsFullscreen = $derived(settings.fullscreen && (ui.state === 'playing' || (ui.ending && ui.state !== 'paused')));
 
+  /** Decided when play starts or goes on, so turning the phone doesn't switch in the middle of it. */
+  let fullscreenPays = false;
+
   /** Mouse first: switching to full screen uses up the click or key press that the browser asks for. */
   async function takeOver() {
     await useMouse();
-    if (!settings.fullscreen || ui.state !== 'playing') return;
+    if (!fullscreenPays || !settings.fullscreen || ui.state !== 'playing') return;
     await enterFullscreen();
     if (!wantsFullscreen) leaveFullscreen(); // paused in the meantime
+  }
+
+  function toggleFullscreen() {
+    if (isFullscreen() || fullscreenHelps()) settings.fullscreen = !settings.fullscreen;
   }
 
   /** The player closed it, for example with Esc or a swipe. Pause, or it would come back at the next touch. */
@@ -85,7 +92,7 @@
     if (key === 'm') toggleSound('effects');
     if (key === 'n') toggleSound('music');
     if (key === 'l') toggleLang();
-    if (key === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey && canFullscreen) settings.fullscreen = !settings.fullscreen; // Ctrl+F is the browser's search
+    if (key === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullscreen(); // Ctrl+F is the browser's search
   }
 
   $effect(() => {
@@ -100,8 +107,12 @@
 
   // The menus are for quickly doing something else, so they give the screen back.
   $effect(() => {
-    if (wantsFullscreen) untrack(takeOver);
-    else leaveFullscreen();
+    if (wantsFullscreen) {
+      untrack(() => {
+        fullscreenPays = isFullscreen() || fullscreenHelps();
+        takeOver();
+      });
+    } else leaveFullscreen();
   });
 
   // Only a paused round is kept: once it goes on or ends, the saved one is out of date.

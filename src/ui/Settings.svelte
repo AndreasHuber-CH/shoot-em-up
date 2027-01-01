@@ -6,10 +6,11 @@
 -->
 <script lang="ts">
   import { sfx } from '../audio/sfx';
-  import { canFullscreen } from '../game/fullscreen';
+  import { fullscreenHelps } from '../game/fullscreen';
   import { t, toggleLang } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
   import { changeLevel, isSoundOn, settings, toggleSound, ui, VOLUME_STEPS, type SoundKind } from '../game/ui.svelte';
+  import { swallowClick } from './press';
   import { versionText } from './version';
 
   interface Props {
@@ -24,16 +25,18 @@
     | { kind: 'lang'; shortcut: string }
     | { kind: 'back' };
 
-  const ROWS: Row[] = [
+  const rows = $derived<Row[]>([
     { kind: 'sound', key: 'effects', shortcut: 'M' },
     { kind: 'sound', key: 'music', shortcut: 'N' },
     { kind: 'toggle', key: 'bloom', shortcut: 'B' },
-    ...(canFullscreen ? [{ kind: 'toggle', key: 'fullscreen', shortcut: 'F' } as const] : []),
+    ...(fullscreenHelps() ? [{ kind: 'toggle', key: 'fullscreen', shortcut: 'F' } as const] : []),
     { kind: 'lang', shortcut: 'L' },
     { kind: 'back' },
-  ];
+  ]);
 
-  let selected = $state(0);
+  let chosen = $state(0);
+  /** The list gets shorter when full screen stops being useful, for example on a phone that's turned upright. */
+  const selected = $derived(Math.min(chosen, rows.length - 1));
   const T = $derived(t());
 
   const version = $derived(versionText());
@@ -61,15 +64,15 @@
   }
 
   const KEYS: Record<string, () => void> = {
-    ArrowUp: () => (selected = (selected - 1 + ROWS.length) % ROWS.length),
+    ArrowUp: () => (chosen = (selected - 1 + rows.length) % rows.length),
     KeyW: () => KEYS.ArrowUp(),
-    ArrowDown: () => (selected = (selected + 1) % ROWS.length),
+    ArrowDown: () => (chosen = (selected + 1) % rows.length),
     KeyS: () => KEYS.ArrowDown(),
-    ArrowLeft: () => change(ROWS[selected], -1),
+    ArrowLeft: () => change(rows[selected], -1),
     KeyA: () => KEYS.ArrowLeft(),
-    ArrowRight: () => change(ROWS[selected], 1),
+    ArrowRight: () => change(rows[selected], 1),
     KeyD: () => KEYS.ArrowRight(),
-    Enter: () => change(ROWS[selected], 0),
+    Enter: () => change(rows[selected], 0),
     Space: () => KEYS.Enter(),
     Escape: () => onclose(),
     Backspace: () => onclose(),
@@ -89,14 +92,16 @@
   /** Touch / click: select the row and act on it (sound rows also have − / + buttons). */
   function onRowTap(e: PointerEvent, i: number) {
     e.stopPropagation();
-    selected = i;
-    change(ROWS[i], 0);
+    swallowClick();
+    chosen = i;
+    change(rows[i], 0);
   }
 
   function onStep(e: PointerEvent, i: number, dir: number) {
     e.stopPropagation();
-    selected = i;
-    change(ROWS[i], dir);
+    swallowClick();
+    chosen = i;
+    change(rows[i], dir);
   }
 
   const bar = (v: number) => '■'.repeat(v) + '□'.repeat(VOLUME_STEPS - v);
@@ -119,7 +124,7 @@
 <div class="overlay">
   <h2>{T.settings}</h2>
   <ul>
-    {#each ROWS as row, i (i)}
+    {#each rows as row, i (i)}
       <li class={{ selected: i === selected, touch: ui.touch }} onpointerdown={(e) => onRowTap(e, i)}>
         <span class="cursor">{i === selected ? '▸' : ''}</span>
         <span class="name">{label(row)}</span>
