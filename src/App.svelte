@@ -4,6 +4,7 @@
   import { music } from './audio/music';
   import { sfx } from './audio/sfx';
   import { Finale } from './game/finale';
+  import { toggleFullscreen } from './game/fullscreen.svelte';
   import { Input } from './game/input';
   import { i18n, toggleLang } from './game/i18n.svelte';
   import { recordScore } from './game/players.svelte';
@@ -68,6 +69,7 @@
     if (key === 'm') toggleSound('effects');
     if (key === 'n') toggleSound('music');
     if (key === 'l') toggleLang();
+    if (key === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullscreen(); // Ctrl+F is the browser's search
   }
 
   $effect(() => {

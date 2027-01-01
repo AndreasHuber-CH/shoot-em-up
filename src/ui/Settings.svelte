@@ -2,10 +2,11 @@
   Settings menu, opened from the start screen (ESC) or the pause screen (ENTER). Keyboard:
   up/down picks a row, left/right changes it, ENTER/SPACE toggles, ESC goes back. Sound rows have
   both: a level, and a switch that keeps it.
-  The letter shortcuts (B, M, N, L) keep working everywhere and are shown per row.
+  The letter shortcuts (B, M, N, L, F) keep working everywhere and are shown per row.
 -->
 <script lang="ts">
   import { sfx } from '../audio/sfx';
+  import { fullscreen, toggleFullscreen } from '../game/fullscreen.svelte';
   import { t, toggleLang } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
   import { changeLevel, isSoundOn, settings, toggleSound, ui, VOLUME_STEPS, type SoundKind } from '../game/ui.svelte';
@@ -20,6 +21,7 @@
   type Row =
     | { kind: 'sound'; key: SoundKind; shortcut: string }
     | { kind: 'toggle'; key: 'bloom'; shortcut: string }
+    | { kind: 'fullscreen'; shortcut: string }
     | { kind: 'lang'; shortcut: string }
     | { kind: 'back' };
 
@@ -27,6 +29,7 @@
     { kind: 'sound', key: 'effects', shortcut: 'M' },
     { kind: 'sound', key: 'music', shortcut: 'N' },
     { kind: 'toggle', key: 'bloom', shortcut: 'B' },
+    ...(fullscreen.supported ? [{ kind: 'fullscreen', shortcut: 'F' } as const] : []),
     { kind: 'lang', shortcut: 'L' },
     { kind: 'back' },
   ];
@@ -38,6 +41,7 @@
 
   function label(row: Row) {
     if (row.kind === 'sound' || row.kind === 'toggle') return T[row.key];
+    if (row.kind === 'fullscreen') return T.fullscreen;
     if (row.kind === 'lang') return T.language;
     return T.back;
   }
@@ -51,6 +55,8 @@
       if (row.key === 'effects') setTimeout(() => sfx.play('pause'));
     } else if (row.kind === 'toggle') {
       settings[row.key] = !settings[row.key];
+    } else if (row.kind === 'fullscreen') {
+      toggleFullscreen();
     } else if (row.kind === 'lang') {
       toggleLang();
     } else if (dir === 0) {
@@ -88,7 +94,16 @@
   function onRowTap(e: PointerEvent, i: number) {
     e.stopPropagation();
     selected = i;
-    change(ROWS[i], 0);
+    pressed = i;
+    if (ROWS[i].kind !== 'fullscreen') change(ROWS[i], 0);
+  }
+
+  /** The row where the press began. The tap that opened the settings may end on a row, and must not count. */
+  let pressed = -1;
+  /** Full screen has to wait for the full click, see toggleFullscreen. */
+  function onRowClick(i: number) {
+    if (pressed === i && ROWS[i].kind === 'fullscreen') change(ROWS[i], 0);
+    pressed = -1;
   }
 
   function onStep(e: PointerEvent, i: number, dir: number) {
@@ -118,7 +133,9 @@
   <h2>{T.settings}</h2>
   <ul>
     {#each ROWS as row, i (i)}
-      <li class={{ selected: i === selected, touch: ui.touch }} onpointerdown={(e) => onRowTap(e, i)}>
+      <!-- The keyboard is handled for the whole menu, see KEYS. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <li class={{ selected: i === selected, touch: ui.touch }} onpointerdown={(e) => onRowTap(e, i)} onclick={() => onRowClick(i)}>
         <span class="cursor">{i === selected ? '▸' : ''}</span>
         <span class="name">{label(row)}</span>
         <span class="value">
@@ -126,6 +143,8 @@
             {@render level(row.key, i)}
           {:else if row.kind === 'toggle'}
             <span class={{ off: !settings[row.key] }}>{settings[row.key] ? T.on : T.off}</span>
+          {:else if row.kind === 'fullscreen'}
+            <span class={{ off: !fullscreen.on }}>{fullscreen.on ? T.on : T.off}</span>
           {:else if row.kind === 'lang'}
             {T.langName}
           {/if}

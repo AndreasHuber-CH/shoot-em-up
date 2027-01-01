@@ -1,5 +1,6 @@
 <script lang="ts">
   import { COLORS, LIFE_BONUS, MODE_LIST, MULTIPLIER, POWERUP_COLORS, WEAPON_LEVELS } from '../game/config';
+  import { fullscreen } from '../game/fullscreen.svelte';
   import { i18n, keys, t } from '../game/i18n.svelte';
   import type { BossRank } from '../game/entities';
   import type { Input } from '../game/input';
@@ -39,6 +40,7 @@
       kv(T.effects, 'M'),
       kv(T.music, 'N'),
       kv(T.language, 'L'),
+      ...(fullscreen.supported ? [kv(T.fullscreen, 'F')] : []),
     ].join('  ·  '),
   );
 
