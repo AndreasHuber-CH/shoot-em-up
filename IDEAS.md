@@ -98,7 +98,6 @@ Not visible to players, but it makes the rest easier.
 
 - **Rules id without comments** (S) ⚑: the id that decides whether scores turn gray is made from the text of the gameplay files, so even a better comment in them changes it. Leaving out comments and formatting (in `vite.config.ts`) would fix that. Moving or renaming code would still change it.
 - **Shared helpers** (S) ⚑: `rand` exists five times and `clamp` in several versions. A small `math.ts` would do, and it must count for the rules id as well.
-- **Split `Hud.svelte`** (S–M): with almost 1000 lines it's the largest file. The start screen, the pause screen, the results and the display during a round could each be a component, with shared styles for buttons, titles and colors.
 - **Browser tests** (M): the tests cover the simulation, but not the menus, touch and full screen. Playwright could tap through them in the deploy workflow.
 - **Debug overlay** (S): hitboxes, invincibility, frame rate, number of objects, and starting any wave or boss. So far there are Tab and T in development, which skip ahead and destroy the end boss, and `?debug` for sound.
 - **Fixed timestep** (S) ⚑: simulate at a steady rate instead of once per frame. The game then plays the same on every screen, and replays become possible. Those also need:

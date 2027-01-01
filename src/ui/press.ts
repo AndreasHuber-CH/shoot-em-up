@@ -22,3 +22,10 @@ export const press = (action: () => void) => (e: PointerEvent) => {
   swallowClick();
   action();
 };
+
+/**
+ * For buttons that start or end something: these act on a full click (press and release on the
+ * button), so a swipe across the screen can't trigger them. This keeps them from taking the
+ * keyboard focus, where ENTER or SPACE would click them again.
+ */
+export const noFocus = (e: PointerEvent) => e.preventDefault();

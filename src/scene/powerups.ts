@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cssColor } from '../game/color';
 import { POWERUP_COLORS, type PowerUpKind } from '../game/config';
 
 const SIZE = 128;
@@ -56,7 +57,7 @@ export function powerUpTexture(kind: PowerUpKind) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
   const g = canvas.getContext('2d')!;
-  const color = `#${POWERUP_COLORS[kind].toString(16).padStart(6, '0')}`;
+  const color = cssColor(POWERUP_COLORS[kind]);
 
   g.translate(SIZE / 2, SIZE / 2);
   g.beginPath();
