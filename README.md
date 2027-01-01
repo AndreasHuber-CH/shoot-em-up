@@ -47,7 +47,7 @@ npm install
 npm run dev
 ```
 
-Then open the address it prints. In development mode, Tab skips to the end boss, a second Tab to the next level with a weapon upgrade, and T skips to the next part of the level, for example to the boss.
+Then open the address it prints. In development mode, Tab skips to the end boss, and a second Tab destroys it and drops a weapon upgrade. The next level follows as usual, or at once with a third Tab. T skips to the next part of the level, for example to the boss, and also destroys the end boss.
 
 To try it on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the "Network" address on the phone.
 

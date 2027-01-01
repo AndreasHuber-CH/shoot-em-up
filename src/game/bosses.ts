@@ -29,7 +29,7 @@ export interface BossDef {
 }
 
 /** Where it stops: in view, but out of the way of the player (see FIELD.playerMinZ). */
-const HOME_Z = -18.5;
+export const HOME_Z = -18.5;
 /** Outside of the picture, like FIELD.spawnZ. */
 const START_Z = -43;
 const ENTER_SPEED = 11;

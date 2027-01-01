@@ -19,7 +19,7 @@ import {
   type PowerUpKind,
 } from './config';
 import type { SoundType } from '../audio/sfx';
-import { createBoss, moveGuard, updateBoss } from './bosses';
+import { createBoss, HOME_Z, moveGuard, updateBoss } from './bosses';
 import { announcedBoss, newScript, nextStep, progress, updateScript, type Stage } from './director';
 import { compact, Effects, ringRadius, type Ring } from './effects';
 import { ENEMIES, type EnemyKind } from './enemies';
@@ -40,7 +40,7 @@ const DRAG_MAX_SPEED = 2.5;
  */
 const MENU_DELAY = { menu: 0.5, gameover: 1.5 };
 
-/** Tab skips to the end boss, and from there to the next level; T to the next part of it. Only in `npm run dev`, not in production builds. */
+/** Tab skips to the end boss, and then destroys it; T skips to the next part of the level. Only in `npm run dev`, not in production builds. */
 export const SKIP_ENABLED = import.meta.env.DEV;
 
 /** Kills drones and weavers outright, takes a big chunk out of another heavy. Scales with enemy health. */
@@ -209,28 +209,47 @@ export class World implements Stage {
   }
 
   /**
-   * Debug helper: jump to the end boss of this level, or from there to the start of the next one.
-   * That also drops a weapon upgrade just ahead of the ship, to keep up with the difficulty.
+   * Debug helper: jump to the end boss of this level, or destroy it. The next level then starts as
+   * usual, or at once if this is called again.
    */
   skipLevel() {
-    this.boss = null;
     const endBoss = WORLDS[this.worldIndex].level.script.length - 1;
     if (this.script.step < endBoss) {
+      this.boss = null;
       this.script = { ...newScript(), step: endBoss };
-      return;
+    } else if (!this.destroyEndBoss()) {
+      this.boss = null;
+      this.nextLevel();
     }
-    this.nextLevel();
-    if (this.won) return;
+  }
+
+  /** Debug helper: jump to the next step of the script, for example to the boss. The end boss is destroyed. */
+  private skipStep() {
+    if (this.destroyEndBoss()) return;
+    this.boss = null;
+    if (this.script.step < WORLDS[this.worldIndex].level.script.length) nextStep(this.script);
+  }
+
+  /**
+   * Debug helper: destroy the end boss, even if it's still on its way. That also drops a weapon
+   * upgrade just ahead of the ship, to keep up with the difficulty.
+   * @returns false if it isn't its turn, or it's being destroyed already
+   */
+  private destroyEndBoss() {
+    const { script } = WORLDS[this.worldIndex].level;
+    if (this.script.step !== script.length - 1 || (this.boss && this.boss.dying > 0)) return false;
+    if (!this.boss) {
+      this.script.bossCame = true;
+      this.spawnBoss('end');
+    }
+    const boss = this.boss!;
+    if (boss.t === 0) boss.z = HOME_Z;
+    this.damageBoss(boss, Infinity);
     if (this.isUseful('weapon')) {
       const { x, z } = this.player;
       this.drop('weapon', x, z - POWERUP.dropDistance);
     }
-  }
-
-  /** Debug helper: jump to the next step of the script, for example to the boss. */
-  private skipStep() {
-    this.boss = null;
-    if (this.script.step < WORLDS[this.worldIndex].level.script.length) nextStep(this.script);
+    return true;
   }
 
   update(dt: number) {

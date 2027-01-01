@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { BOSS, LIFE_BONUS, MODES, MULTIPLIER, POWERUP, type Mode } from '../src/game/config';
+import { HOME_Z } from '../src/game/bosses';
 import { BOSS_WARNING_TIME } from '../src/game/director';
 import { WORLDS } from '../src/game/worlds';
 import { collect, DT, inner, killAt, passTime, seedRandom, startRound } from './helpers';
@@ -244,18 +245,33 @@ describe('round', () => {
     expect(world.state).toBe('menu');
   });
 
-  test('Tab skips to the end boss, then to the next level', () => {
-    const { world, input } = startRound();
-    const tab = () => {
-      input.press('Tab');
-      world.update(DT);
+  describe('the keys to skip ahead while developing', () => {
+    const skipper = () => {
+      const { world, input } = startRound();
+      const press = (key: string) => {
+        input.press(key);
+        world.update(DT);
+      };
+      return { world, press };
     };
-    tab();
-    expect([world.level, world.announcedBoss]).toEqual([1, 'end']);
-    tab();
-    expect([world.level, world.script.step]).toEqual([2, 0]);
-    for (let i = 0; i < (WORLDS.length - 1) * 2; i++) tab();
-    expect(world.won).toBe(true);
+
+    test.each(['Tab', 'KeyT'])('%s destroys the end boss, and the next level follows', (key) => {
+      const { world, press } = skipper();
+      press('Tab');
+      expect([world.level, world.announcedBoss]).toEqual([1, 'end']);
+      press(key);
+      expect(world.level).toBe(1);
+      expect(world.boss!.dying).toBeGreaterThan(1);
+      expect(world.boss!.z).toBe(HOME_Z);
+      for (let i = 0; i < 60 * 6 && world.level === 1; i++) world.update(DT);
+      expect([world.level, world.script.step, world.boss]).toEqual([2, 0, null]);
+    });
+
+    test('a third Tab goes on at once, up to the victory', () => {
+      const { world, press } = skipper();
+      for (const _ of WORLDS) for (let i = 0; i < 3; i++) press('Tab');
+      expect(world.won).toBe(true);
+    });
   });
 
   test('nothing moves while paused', () => {
