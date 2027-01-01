@@ -25,7 +25,7 @@
   const { task: worldTask } = useTask('world', (dt) => {
     finale.update(Math.min(dt, 1 / 30));
     for (const s of world.sounds) sfx.play(s.type, s.x);
-    music.update(world.state, world.difficulty, world.worldIndex, world.bossPresent || !!world.announcedBoss);
+    music.update(world.state, world.difficulty, world.worldIndex, world.bossPresent || !!world.announcedBoss, finale.setback.active);
     ui.state = world.state;
     ui.mode = world.mode;
     ui.won = world.won;

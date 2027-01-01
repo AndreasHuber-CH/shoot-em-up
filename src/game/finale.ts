@@ -5,6 +5,8 @@
  * A victory is celebrated from the moment the last boss explodes. The World lets the round go on for
  * a few more seconds then, so the player can still catch what the boss dropped.
  *
+ * The scene also asks here about the break after every other lost life, see setback.ts.
+ *
  * For the World, the round is over at once and the score is settled. This only looks good, so it
  * lives outside world.ts on purpose, since every change there turns all scores gray.
  */
@@ -12,6 +14,7 @@ import { BREAKUP_TIME, breakupAge, flight, isLastBoss, LOOSE_PARTS } from './bre
 import { BOSS, COLORS, POWERUP_COLORS, WORLD } from './config';
 import type { Boss } from './entities';
 import type { Input } from './input';
+import { Setback } from './setback';
 import type { World } from './world';
 import { LOOKS, WORLDS } from './worlds';
 
@@ -59,10 +62,14 @@ export class Finale {
   /** The side of the wing that breaks off first, which is also where the ship turns. */
   private firstSide: -1 | 1 = 1;
 
+  readonly setback: Setback;
+
   constructor(
     private world: World,
     private input: Input,
-  ) {}
+  ) {
+    this.setback = new Setback(world);
+  }
 
   private get times() {
     return this.world.won ? WON : LOST;
@@ -103,17 +110,18 @@ export class Finale {
 
   /** How fast the game runs, 1 = normal. */
   get speed() {
-    return this.shown && !this.world.won ? LOST.speed : 1;
+    return this.shown && !this.world.won ? LOST.speed : this.setback.speed;
   }
 
   get shipVisible() {
     const { state, won, player } = this.world;
-    if (state === 'playing' || state === 'paused') return true;
+    if (state === 'playing' || state === 'paused') return !this.setback.shipGone;
     return this.breaking || (state === 'gameover' && won && player.z > GONE_Z);
   }
 
   /** Whether the wing on the left (-1) or right (1) side has broken off. */
   wingLost(side: number) {
+    if (this.setback.shipGone) return true;
     return this.shown && !this.world.won && this.t >= LOST.wings[side === this.firstSide ? 0 : 1];
   }
 
@@ -124,16 +132,19 @@ export class Finale {
 
   /** Steps the world, and the ending on top of it. */
   update(dt: number) {
-    const { world } = this;
+    const { world, setback } = this;
+    const step = dt * this.speed;
     if (this.shown && !this.menuReady) this.input.consume('Enter');
     const boss = world.state === 'playing' && world.boss && isLastBoss(world.boss) && world.boss.dying > 0 ? world.boss : null;
     const age = boss ? breakupAge(boss) : 0;
     if (boss) {
       // The World counts down its usual time. Giving back a part of every step stretches it.
-      boss.dying += dt * (1 - BOSS.deathTime / BREAKUP_TIME);
-      boss.popCd += dt * 0.5; // fewer small blasts, or they would hide the parts
+      boss.dying += step * (1 - BOSS.deathTime / BREAKUP_TIME);
+      boss.popCd += step * 0.5; // fewer small blasts, or they would hide the parts
     }
-    world.update(dt * this.speed);
+    setback.before(step);
+    world.update(step);
+    setback.after(dt);
     if (boss && world.state === 'playing') this.breakBoss(boss, age);
 
     if (world.state !== 'gameover') {

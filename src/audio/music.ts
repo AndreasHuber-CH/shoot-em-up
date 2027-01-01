@@ -79,7 +79,7 @@ class Music {
 
   private ctx?: AudioContext;
   private out?: GainNode; // music volume
-  private muffle?: BiquadFilterNode; // closes when paused
+  private muffle?: BiquadFilterNode; // closes when muffled
   private pump?: GainNode; // sidechain "pumping" for pad/bass/arp
   private delayIn?: GainNode; // echo send for the arpeggio
   private delay?: DelayNode;
@@ -89,20 +89,22 @@ class Music {
   private nextTime = 0;
   private current: Arrangement = arrangementFor('menu', 1, 0, false);
   private pending: Arrangement = this.current;
-  private paused = false;
+  private muffled = false;
 
-  /** Call every frame; cheap when nothing changed. Starts the music once audio is unlocked. */
-  update(state: GameState, difficulty: number, worldIndex: number, boss: boolean) {
+  /**
+   * Call every frame; cheap when nothing changed. Starts the music once audio is unlocked.
+   * @param muffled as if heard through a wall, like while paused
+   */
+  update(state: GameState, difficulty: number, worldIndex: number, boss: boolean, muffled: boolean) {
     if (!this.started) this.start();
     if (!this.started) return;
 
     this.pending = arrangementFor(state === 'paused' ? 'playing' : state, difficulty, worldIndex, boss);
 
-    const paused = state === 'paused';
-    if (paused !== this.paused) {
-      this.paused = paused;
-      // Muffled, as if heard through a wall, while paused.
-      this.muffle!.frequency.setTargetAtTime(paused ? 450 : 20000, this.ctx!.currentTime, 0.08);
+    muffled ||= state === 'paused';
+    if (muffled !== this.muffled) {
+      this.muffled = muffled;
+      this.muffle!.frequency.setTargetAtTime(muffled ? 450 : 20000, this.ctx!.currentTime, 0.08);
     }
   }
 

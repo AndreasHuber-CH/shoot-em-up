@@ -93,6 +93,8 @@ export class Effects {
   /** Screen shake amount, 0..1. The camera shakes by trauma², so small hits stay subtle. */
   trauma = 0;
   /** Fractional particles carried over between frames for the engine trail. */
+  /** No trail behind the ship, because it isn't there. */
+  engineOff = false;
   private trailAcc = 0;
 
   addTrauma(amount: number) {
@@ -242,6 +244,7 @@ export class Effects {
    * so the trail stretches out when moving forward and shrinks to a wisp when pulling back.
    */
   engineTrail(p: Player, dt: number) {
+    if (this.engineOff) return;
     const forward = Math.max(0, p.thrust);
     const rate = 40 + 70 * forward - 20 * Math.max(0, -p.thrust); // particles per second
     this.trailAcc += rate * dt;
