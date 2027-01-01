@@ -86,7 +86,7 @@ export const raiders =
   (count = 3): Wave =>
   (sim) => {
     const side = Math.random() < 0.5 ? 1 : -1;
-    for (let i = 0; i < count; i++) sim.spawnEnemy('raider', side * (FIELD.halfWidth + 3 + i * 3.5), -23 + i * 3.5);
+    for (let i = 0; i < count; i++) sim.spawnEnemy('raider', side * (FIELD.halfWidth + 9 + i * 3.5), -23 + i * 3.5);
   };
 
 /** Frozen Sea */
@@ -95,7 +95,7 @@ export const frostOrbs =
   (sim) => {
     const x = rand(-2, 2);
     for (let i = 0; i < count; i++) {
-      sim.spawnEnemy('frost', x + (i - (count - 1) / 2) * 7, FIELD.spawnZ - i * 3, i * 2);
+      sim.spawnEnemy('frost', x + (i - (count - 1) / 2) * 7, FIELD.spawnZ - 2 - i * 3, i * 2);
     }
   };
 
@@ -115,7 +115,7 @@ export const embers =
   (sim) => {
     const x = rand(-2, 2);
     for (let i = 0; i < count; i++) {
-      sim.spawnEnemy('ember', x + (i - (count - 1) / 2) * 5, FIELD.spawnZ - i * 2.5, i * 2);
+      sim.spawnEnemy('ember', x + (i - (count - 1) / 2) * 5, FIELD.spawnZ - 1.5 - i * 2.5, i * 2);
     }
   };
 
@@ -125,6 +125,6 @@ export const pods =
   (sim) => {
     const x = rand(-2, 2);
     for (let i = 0; i < count; i++) {
-      sim.spawnEnemy('pod', x + (i - (count - 1) / 2) * 7, FIELD.spawnZ - i * 3, i * 2);
+      sim.spawnEnemy('pod', x + (i - (count - 1) / 2) * 7, FIELD.spawnZ - 2 - i * 3, i * 2);
     }
   };

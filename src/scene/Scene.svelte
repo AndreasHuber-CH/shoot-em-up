@@ -12,6 +12,7 @@
   import Atmosphere from './Atmosphere.svelte';
   import Bloom from './Bloom.svelte';
   import Boss from './Boss.svelte';
+  import { aimCamera, CAMERA, CAMERA_POS, CAMERA_TARGET, followOf } from './camera';
   import { setGameContext } from './context';
   import Enemies from './Enemies.svelte';
   import { flying, flyingGlow } from './fog';
@@ -68,21 +69,13 @@
 
   // ---- camera: follow + screen shake
 
-  const CAMERA_POS = new THREE.Vector3(0, 27, 19);
-  const CAMERA_TARGET = new THREE.Vector3(0, 0, -4);
   const SHAKE_OFFSET = 0.9; // world units at full trauma
   const SHAKE_ROLL = 0.035; // radians at full trauma
-  // How much of the player's offset from center the camera follows (0 = fixed, 1 = locked on).
-  const FOLLOW_X = 0.3;
-  const FOLLOW_Z = 0.12;
-  // The look-at point follows less than the camera, so it also turns slightly: a bit of parallax.
-  const FOLLOW_TARGET = 0.6;
   const FOLLOW_SMOOTHING = 3.5; // higher = snappier
 
   let camera = $state<THREE.PerspectiveCamera>();
   let shakeTime = 0;
   const offset = new THREE.Vector3();
-  const target = new THREE.Vector3();
   const follow = new THREE.Vector3(); // smoothed follow offset
   const followGoal = new THREE.Vector3();
 
@@ -99,12 +92,11 @@
       // Follow the player while playing; glide back to center on menus.
       const p = world.player;
       const active = world.state === 'playing' || world.state === 'paused' || (finale.running && !world.won);
-      followGoal.set(active ? p.x * FOLLOW_X : 0, 0, active ? (p.z - 5) * FOLLOW_Z : 0);
+      if (active) followOf(followGoal, p);
+      else followGoal.set(0, 0, 0);
       follow.lerp(followGoal, 1 - Math.exp(-FOLLOW_SMOOTHING * dt));
 
-      camera.position.copy(CAMERA_POS).add(follow).add(offset);
-      target.copy(CAMERA_TARGET).addScaledVector(follow, FOLLOW_TARGET).add(offset);
-      camera.lookAt(target);
+      aimCamera(camera, follow, offset);
       camera.rotateZ(n(37, 23) * SHAKE_ROLL * s);
     },
     { after: worldTask },
@@ -280,8 +272,7 @@
   }
 </script>
 
-<!-- Tilted perspective camera: this is what makes the top-down view "2.5D". -->
-<T.PerspectiveCamera bind:ref={camera} makeDefault fov={48} near={1} far={120} />
+<T.PerspectiveCamera bind:ref={camera} makeDefault {...CAMERA} />
 
 <Atmosphere />
 

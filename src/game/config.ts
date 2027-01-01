@@ -24,9 +24,11 @@ export const FIELD = {
   halfWidth: 10.5,
   playerMinZ: -14,
   playerMaxZ: 8,
-  spawnZ: -32,
+  /** Small enemies start here, big ones a little further back: just outside of the picture. */
+  spawnZ: -39.5,
   despawnZ: 16,
-  bulletMinZ: -42,
+  /** The top edge of the picture, so nothing is hit before it can be seen. */
+  bulletMinZ: -36.5,
 } as const;
 
 export const PLAYER = {
@@ -135,8 +137,8 @@ export const POWERUP = {
   /** Short protection after the shield broke. */
   shieldInvulnTime: 1,
   bombDamage: Infinity,
-  /** Reaches the top of the screen from the ship's starting position. */
-  bombRadius: 40,
+  /** From the ship's starting position, this also reaches a wave that is just about to come in. */
+  bombRadius: 47.5,
 } as const;
 
 export const ENEMY_BULLET = {

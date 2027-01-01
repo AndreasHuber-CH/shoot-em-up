@@ -552,7 +552,7 @@ export class World implements Stage {
     const { x, z } = this.player;
     this.clearBullets();
     this.dropCd = POWERUP.cooldown; // its kills don't drop anything, so bombs can't chain (a due weapon upgrade still comes)
-    this.effects.ring(x, z, color, POWERUP.bombRadius, 0.9, POWERUP.bombDamage, scored);
+    this.effects.ring(x, z, color, POWERUP.bombRadius, 1.05, POWERUP.bombDamage, scored);
     this.effects.blastLight = { x, z, power: 90 };
     this.effects.addTrauma(0.6);
   }

@@ -30,7 +30,8 @@ export interface BossDef {
 
 /** Where it stops: in view, but out of the way of the player (see FIELD.playerMinZ). */
 const HOME_Z = -18.5;
-const START_Z = -40;
+/** Outside of the picture, like FIELD.spawnZ. */
+const START_Z = -43;
 const ENTER_SPEED = 11;
 /** Attacks get a little faster with every level, up to this factor. */
 const MAX_HASTE = 1.35;
@@ -142,7 +143,7 @@ const curve = ([a, b, c, d]: readonly [number, number, number, number], u: numbe
 /** Later ones come in from the side of the screen. */
 export function spawnGuard(sim: Sim, b: Boss, side: -1 | 1) {
   const arriving = b.t === 0;
-  const x = arriving ? ARRIVAL.x[0] : FIELD.halfWidth + 5;
+  const x = arriving ? ARRIVAL.x[0] : FIELD.halfWidth + 7;
   const e = sim.spawnEnemy('weaver', side * x, arriving ? b.z + ARRIVAL.z[0] : HOME_Z + 5);
   e.guard = side;
   e.stage = arriving ? 0 : 1;
