@@ -48,6 +48,8 @@ const DESIGN_STEP = 8;
 
 const DEFAULTS = {
   bloom: true,
+  /** Only while playing, see App.svelte. */
+  fullscreen: true,
   /** On or off. The level stays, so it's the same again afterwards. */
   effects: true,
   music: true,

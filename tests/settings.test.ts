@@ -10,7 +10,7 @@ async function load(saved?: unknown) {
   return import('../src/game/ui.svelte');
 }
 
-const DEFAULTS = { bloom: true, effects: true, music: true, effectsLevel: 8, musicLevel: 8 };
+const DEFAULTS = { bloom: true, fullscreen: true, effects: true, music: true, effectsLevel: 8, musicLevel: 8 };
 const OLD = { bloom: true, sound: true, music: true, masterVolume: 8, sfxVolume: 8, musicVolume: 8 };
 
 describe('saved settings', () => {
