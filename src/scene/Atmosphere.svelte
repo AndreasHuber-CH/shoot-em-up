@@ -5,6 +5,7 @@
   import { T, useTask, useThrelte } from '@threlte/core';
   import * as THREE from 'three';
   import { getGameContext } from './context';
+  import { flyingFog } from './fog';
   import { look, lookDirector } from './look';
 
   const { world, worldTask } = getGameContext();
@@ -25,6 +26,7 @@
       fog.color.copy(look.fog);
       fog.near = look.fogNear;
       fog.far = look.fogFar;
+      flyingFog.value = look.fogFlying;
       if (hemi) {
         hemi.color.copy(look.sky);
         hemi.groundColor.copy(look.groundLight);

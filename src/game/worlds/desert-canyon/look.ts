@@ -3,7 +3,8 @@ import type { WorldLook } from '../types';
 export const look: WorldLook = {
   name: { en: 'Desert Canyon', fr: 'Canyon du désert', de: 'Wüstencanyon' },
   background: 0x2a1a14,
-  fog: { color: 0x6b4430, near: 24, far: 64 },
+  // Close to the color of the ground, so enemies would disappear in it.
+  fog: { color: 0x6b4430, near: 24, far: 64, flying: 0.1 },
   ground: { color: 0x8a5a36, grid: 0x000000, gridOpacity: 0 },
   scenery: {
     density: 0.55,

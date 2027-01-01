@@ -16,6 +16,7 @@ export class Look {
   fog = new THREE.Color();
   fogNear = 0;
   fogFar = 0;
+  fogFlying = 1;
   ground = new THREE.Color();
   grid = new THREE.Color();
   gridOpacity = 0;
@@ -43,6 +44,7 @@ export class Look {
     this.fog.set(t.fog.color);
     this.fogNear = t.fog.near;
     this.fogFar = t.fog.far;
+    this.fogFlying = t.fog.flying ?? 1;
     this.ground.set(t.ground.color);
     this.grid.set(t.ground.grid);
     this.gridOpacity = t.ground.gridOpacity;
@@ -70,6 +72,7 @@ export class Look {
     this.fog.lerpColors(a.fog, b.fog, k);
     this.fogNear = n(a.fogNear, b.fogNear);
     this.fogFar = n(a.fogFar, b.fogFar);
+    this.fogFlying = n(a.fogFlying, b.fogFlying);
     this.ground.lerpColors(a.ground, b.ground, k);
     this.grid.lerpColors(a.grid, b.grid, k);
     this.gridOpacity = n(a.gridOpacity, b.gridOpacity);

@@ -3,7 +3,8 @@ import type { WorldLook } from '../types';
 export const look: WorldLook = {
   name: { en: 'Volcano', fr: 'Volcan', de: 'Vulkan' },
   background: 0x140604,
-  fog: { color: 0x2a0c06, near: 25, far: 60 },
+  // Too dark to see the enemies in it.
+  fog: { color: 0x2a0c06, near: 25, far: 60, flying: 0.1 },
   ground: { color: 0x1a1210, grid: 0x000000, gridOpacity: 0 },
   scenery: {
     density: 0.6,

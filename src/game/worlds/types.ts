@@ -85,7 +85,8 @@ export interface Chord {
 export interface WorldLook {
   name: Record<Lang, string>;
   background: number;
-  fog: { color: number; near: number; far: number };
+  /** `flying` is the share of the fog that reaches whatever flies, 0..1 (default 1): less if it would hide them. */
+  fog: { color: number; near: number; far: number; flying?: number };
   ground: { color: number; grid: number; gridOpacity: number };
   scenery: { props: Prop[]; /** 0..1, share of scenery slots that get a prop. */ density: number };
   light: {

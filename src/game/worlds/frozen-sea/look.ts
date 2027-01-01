@@ -3,7 +3,8 @@ import type { WorldLook } from '../types';
 export const look: WorldLook = {
   name: { en: 'Frozen Sea', fr: 'Mer gelée', de: 'Eismeer' },
   background: 0x0a1a2a,
-  fog: { color: 0x8fb4cc, near: 28, far: 70 },
+  // The only bright fog. It lies on the sea, or the enemies would get as pale as the background.
+  fog: { color: 0x7399b3, near: 28, far: 70, flying: 0.1 },
   ground: { color: 0x0e2a40, grid: 0x000000, gridOpacity: 0 },
   scenery: {
     density: 0.6,

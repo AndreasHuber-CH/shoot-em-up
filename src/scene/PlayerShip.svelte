@@ -3,6 +3,7 @@
   import * as THREE from 'three';
   import { COLORS, FIELD, PLAYER, POWERUP_COLORS, WORLD } from '../game/config';
   import { getGameContext } from './context';
+  import { flying, flyingGlow } from './fog';
 
   const { world, finale, worldTask } = getGameContext();
 
@@ -142,7 +143,7 @@
   <!-- fuselage -->
   <T.Mesh rotation.x={-Math.PI / 2} castShadow>
     <T.ConeGeometry args={[0.55, 2.4, 6]} />
-    <T.MeshStandardMaterial
+    <T.MeshStandardMaterial oncreate={(m) => void flying(m)}
       bind:ref={hullMaterial}
       color={COLORS.player}
       emissive={COLORS.player}
@@ -155,12 +156,12 @@
   <!-- cockpit -->
   <T.Mesh position={[0, 0.28, -0.1]} scale={[0.7, 0.6, 1.4]}>
     <T.SphereGeometry args={[0.3, 10, 8]} />
-    <T.MeshStandardMaterial color="#e9fbff" emissive="#9ff3ff" emissiveIntensity={0.5} roughness={0.1} />
+    <T.MeshStandardMaterial oncreate={(m) => void flying(m)} color="#e9fbff" emissive="#9ff3ff" emissiveIntensity={0.5} roughness={0.1} />
   </T.Mesh>
   <!-- engine flame -->
   <T.Mesh bind:ref={flame} position={[0, 0, 1.25]}>
     <T.SphereGeometry args={[0.28, 8, 6]} />
-    <T.MeshBasicMaterial color={[1.7, 0.95, 0.3]} />
+    <T.MeshBasicMaterial oncreate={(m) => void flying(m)} color={[1.7, 0.95, 0.3]} />
   </T.Mesh>
   <!-- muzzle flashes: the one place where the player's shots really bloom -->
   {#each [-1, 1] as side, i (side)}
@@ -170,7 +171,7 @@
       visible={false}
     >
       <T.OctahedronGeometry args={[0.22, 0]} />
-      <T.MeshBasicMaterial
+      <T.MeshBasicMaterial oncreate={(m) => void flyingGlow(m)}
         color={[3, 2.6, 1.2]}
         blending={THREE.AdditiveBlending}
         transparent
@@ -181,7 +182,7 @@
   <!-- shield bubble, while one is active -->
   <T.Mesh bind:ref={shield} visible={false}>
     <T.IcosahedronGeometry args={[1.9, 1]} />
-    <T.MeshBasicMaterial
+    <T.MeshBasicMaterial oncreate={(m) => void flyingGlow(m)}
       color={POWERUP_COLORS.shield}
       wireframe
       blending={THREE.AdditiveBlending}
@@ -192,7 +193,7 @@
   </T.Mesh>
   <!-- glow while nothing can hit the ship -->
   <T.Mesh bind:ref={halo} geometry={haloGeo} position={[0, -0.3, 0]} visible={false}>
-    <T.MeshBasicMaterial
+    <T.MeshBasicMaterial oncreate={(m) => void flyingGlow(m)}
       bind:ref={haloMaterial}
       color={COLORS.player}
       vertexColors
@@ -210,12 +211,12 @@
     <!-- wing -->
     <T.Mesh position={[side * 0.7 - middle.x, -0.05, 0]} castShadow>
       <T.BoxGeometry args={[1.4, 0.12, 0.75]} />
-      <T.MeshStandardMaterial color="#1b6f8a" emissive={COLORS.player} emissiveIntensity={0.15} flatShading />
+      <T.MeshStandardMaterial oncreate={(m) => void flying(m)} color="#1b6f8a" emissive={COLORS.player} emissiveIntensity={0.15} flatShading />
     </T.Mesh>
     <!-- wing tip -->
     <T.Mesh position={[side * 1.35 - middle.x, 0.15, 0.1]} castShadow>
       <T.BoxGeometry args={[0.14, 0.4, 0.9]} />
-      <T.MeshStandardMaterial color={COLORS.player} emissive={COLORS.player} emissiveIntensity={0.8} />
+      <T.MeshStandardMaterial oncreate={(m) => void flying(m)} color={COLORS.player} emissive={COLORS.player} emissiveIntensity={0.8} />
     </T.Mesh>
   </T.Group>
 {/each}

@@ -5,6 +5,7 @@
   import { ENEMIES, sniperAims, type EnemyKind } from '../game/enemies';
   import type { Enemy } from '../game/entities';
   import { getGameContext } from './context';
+  import { flyingGlow } from './fog';
   import { hullColor, hullMaterial } from './hull';
   import Instances from './Instances.svelte';
   import { look } from './look';
@@ -122,11 +123,11 @@
 
   const LINE_LENGTH = 50;
   const lineGeometry = new THREE.PlaneGeometry(0.14, LINE_LENGTH).rotateX(-Math.PI / 2).translate(0, 0, LINE_LENGTH / 2);
-  const lineMaterial = new THREE.MeshBasicMaterial({
+  const lineMaterial = flyingGlow(new THREE.MeshBasicMaterial({
     blending: THREE.AdditiveBlending,
     transparent: true,
     depthWrite: false,
-  });
+  }));
   function writeLine(e: Enemy, obj: THREE.Object3D, color: THREE.Color) {
     obj.position.set(e.x, -0.05, e.z);
     obj.rotation.set(0, Math.atan2(e.vx, e.vz), 0);

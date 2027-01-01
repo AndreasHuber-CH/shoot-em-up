@@ -14,6 +14,7 @@
   import Boss from './Boss.svelte';
   import { setGameContext } from './context';
   import Enemies from './Enemies.svelte';
+  import { flying, flyingGlow } from './fog';
   import Ground from './Ground.svelte';
   import Instances from './Instances.svelte';
   import PlayerShip from './PlayerShip.svelte';
@@ -116,9 +117,9 @@
   // Bullets stay just around the bloom threshold so a screen full of them doesn't
   // light up like a Christmas tree. Their "energy" is shown by trails instead.
   const playerBulletGeo = new THREE.BoxGeometry(0.14, 0.14, 0.9);
-  const playerBulletMat = new THREE.MeshBasicMaterial({ color: glow(COLORS.playerBullet, 1.15) });
+  const playerBulletMat = flying(new THREE.MeshBasicMaterial({ color: glow(COLORS.playerBullet, 1.15) }));
   const enemyBulletGeo = new THREE.SphereGeometry(0.3, 10, 8);
-  const enemyBulletMat = new THREE.MeshBasicMaterial({ color: glow(COLORS.enemyBullet, 1.1) });
+  const enemyBulletMat = flying(new THREE.MeshBasicMaterial({ color: glow(COLORS.enemyBullet, 1.1) }));
 
   /**
    * A flat streak lying on the play plane: bright at the head (local z = 0), fading to
@@ -141,13 +142,15 @@
     return g;
   }
   const trailMaterial = (hex: number, k: number) =>
-    new THREE.MeshBasicMaterial({
-      color: glow(hex, k),
-      vertexColors: true,
-      blending: THREE.AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-    });
+    flyingGlow(
+      new THREE.MeshBasicMaterial({
+        color: glow(hex, k),
+        vertexColors: true,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
   const trailGeo = trailGeometry();
   const playerTrailMat = trailMaterial(COLORS.playerBullet, 0.55);
   const enemyTrailMat = trailMaterial(COLORS.enemyBullet, 0.5);
@@ -162,11 +165,11 @@
   const writeEnemyTrail = (b: Bullet, obj: THREE.Object3D) => writeTrail(b, obj, 0.5, 1.8);
 
   const particleGeo = new THREE.OctahedronGeometry(0.22, 0);
-  const particleMat = new THREE.MeshBasicMaterial({
+  const particleMat = flyingGlow(new THREE.MeshBasicMaterial({
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     transparent: true,
-  });
+  }));
 
   const writePlayerBullet = (b: Bullet, obj: THREE.Object3D) => {
     obj.position.set(b.x, 0, b.z);
@@ -203,12 +206,12 @@
   // ---- explosion effects
 
   const ringGeo = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
-  const ringMat = new THREE.MeshBasicMaterial({
+  const ringMat = flyingGlow(new THREE.MeshBasicMaterial({
     blending: THREE.AdditiveBlending,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-  });
+  }));
   function writeRing(r: Ring, obj: THREE.Object3D, color: THREE.Color) {
     const t = 1 - r.life / r.maxLife; // 0 → 1
     obj.position.set(r.x, 0.1, r.z);
@@ -217,7 +220,7 @@
   }
 
   const debrisGeo = new THREE.DodecahedronGeometry(0.18, 0);
-  const debrisMat = new THREE.MeshLambertMaterial({ flatShading: true });
+  const debrisMat = flying(new THREE.MeshLambertMaterial({ flatShading: true }));
   const HOT = new THREE.Color(3, 1.4, 0.4);
   const COLD = new THREE.Color(0.12, 0.1, 0.16);
   function writeDebris(d: Debris, obj: THREE.Object3D, color: THREE.Color) {

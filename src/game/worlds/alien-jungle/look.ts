@@ -3,7 +3,8 @@ import type { WorldLook } from '../types';
 export const look: WorldLook = {
   name: { en: 'Alien Jungle', fr: 'Jungle extraterrestre', de: 'Alien-Dschungel' },
   background: 0x0a0418,
-  fog: { color: 0x1a0a30, near: 28, far: 65 },
+  // Too dark to see the enemies in it.
+  fog: { color: 0x1a0a30, near: 28, far: 65, flying: 0.1 },
   ground: { color: 0x120a20, grid: 0x000000, gridOpacity: 0 },
   scenery: {
     density: 0.65,
