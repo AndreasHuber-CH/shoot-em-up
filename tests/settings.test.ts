@@ -44,6 +44,15 @@ describe('sound', () => {
     expect([isSoundOn('effects'), settings.effectsLevel]).toEqual([true, 7]);
   });
 
+  test('choosing a level switches it on and stays within the bar', async () => {
+    const { isSoundOn, setLevel, settings, toggleSound } = await load();
+    toggleSound('music');
+    setLevel('music', 3);
+    expect([isSoundOn('music'), settings.musicLevel]).toEqual([true, 3]);
+    setLevel('music', 99);
+    expect(settings.musicLevel).toBe(10);
+  });
+
   test('0% counts as off, and switching on goes back to the default', async () => {
     const { changeLevel, isSoundOn, settings, toggleSound } = await load();
     for (let i = 0; i < 12; i++) changeLevel('effects', -1);

@@ -1,7 +1,7 @@
 <!--
   Settings menu, opened from the start screen (ESC) or the pause screen (ENTER). Keyboard:
   up/down picks a row, left/right changes it, ENTER/SPACE toggles, ESC goes back. Sound rows have
-  both: a level, and a switch that keeps it.
+  both: a level, and a switch that keeps it. The mouse picks a level on the bar, the rest of the row is the switch.
   The letter shortcuts (B, M, N, L, F) keep working everywhere and are shown per row.
 -->
 <script lang="ts">
@@ -9,7 +9,7 @@
   import { fullscreenHelps } from '../game/fullscreen';
   import { t, toggleLang } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
-  import { changeLevel, isSoundOn, settings, toggleSound, ui, VOLUME_STEPS, type SoundKind } from '../game/ui.svelte';
+  import { changeLevel, isSoundOn, setLevel, settings, toggleSound, ui, VOLUME_STEPS, type SoundKind } from '../game/ui.svelte';
   import { swallowClick } from './press';
   import { versionText } from './version';
 
@@ -47,13 +47,17 @@
     return T.back;
   }
 
+  /** Short sound so the new effects level can be heard right away. */
+  function preview(kind: SoundKind) {
+    if (kind === 'effects') setTimeout(() => sfx.play('pause'));
+  }
+
   /** dir: -1 = left, 1 = right, 0 = activate (ENTER/SPACE). */
   function change(row: Row, dir: number) {
     if (row.kind === 'sound') {
       if (dir === 0) toggleSound(row.key);
       else changeLevel(row.key, dir);
-      // Short preview so the new effects level can be heard right away.
-      if (row.key === 'effects') setTimeout(() => sfx.play('pause'));
+      preview(row.key);
     } else if (row.kind === 'toggle') {
       settings[row.key] = !settings[row.key];
     } else if (row.kind === 'lang') {
@@ -104,7 +108,24 @@
     change(rows[i], dir);
   }
 
-  const bar = (v: number) => '■'.repeat(v) + '□'.repeat(VOLUME_STEPS - v);
+  /** Press on the bar or drag along it: the level goes up to the square under the pointer. */
+  function onBarPress(e: PointerEvent & { currentTarget: HTMLElement }, kind: SoundKind, i: number) {
+    e.stopPropagation();
+    swallowClick();
+    chosen = i;
+    e.currentTarget.setPointerCapture(e.pointerId); // so dragging goes on next to the bar
+    pickLevel(e, kind);
+  }
+
+  function pickLevel(e: PointerEvent & { currentTarget: HTMLElement }, kind: SoundKind) {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const { left, width } = e.currentTarget.getBoundingClientRect();
+    // Not down to 0: switching off is what the rest of the row does.
+    const level = Math.max(1, Math.min(VOLUME_STEPS, Math.ceil(((e.clientX - left) / width) * VOLUME_STEPS)));
+    if (isSoundOn(kind) && level === settings[`${kind}Level`]) return;
+    setLevel(kind, level);
+    preview(kind);
+  }
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
@@ -113,7 +134,21 @@
   {#if ui.touch}
     <button class="step" onpointerdown={(e) => onStep(e, i, -1)}>−</button>
   {:else}
-    <span class={{ bar: true, off: !isSoundOn(kind) }}>{bar(settings[`${kind}Level`])}</span>
+    <span
+      class={{ bar: true, off: !isSoundOn(kind) }}
+      role="slider"
+      tabindex="-1"
+      aria-label={T[kind]}
+      aria-valuemin={0}
+      aria-valuemax={VOLUME_STEPS}
+      aria-valuenow={settings[`${kind}Level`]}
+      onpointerdown={(e) => onBarPress(e, kind, i)}
+      onpointermove={(e) => pickLevel(e, kind)}
+    >
+      {#each { length: VOLUME_STEPS }, step (step)}
+        <span class={{ square: true, filled: step < settings[`${kind}Level`] }}></span>
+      {/each}
+    </span>
   {/if}
   <span class={{ pct: true, off: !isSoundOn(kind) }}>{isSoundOn(kind) ? `${settings[`${kind}Level`] * 10}%` : T.off}</span>
   {#if ui.touch}
@@ -225,13 +260,28 @@
     touch-action: none;
   }
 
+  /* Drawn, since filled and empty squares of a font differ in width. The padding makes it easier to hit. */
   .bar {
-    letter-spacing: 0.05em;
+    display: flex;
+    padding: 5px 0;
     color: #35e8ff;
   }
 
+  .square {
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    margin: 0 1.5px;
+    border: 1px solid currentColor;
+  }
+
+  .filled {
+    background: currentColor;
+  }
+
+  /* As wide as the longest text, so the bars don't move. */
   .pct {
-    min-width: 3.2em;
+    width: 3.6em;
     text-align: right;
   }
 

@@ -102,8 +102,11 @@ export function toggleSound(kind: SoundKind) {
   if (on && settings[`${kind}Level`] === 0) settings[`${kind}Level`] = DESIGN_STEP;
 }
 
-/** Turn it up (1) or down (-1) a step. This also switches it on. */
-export function changeLevel(kind: SoundKind, step: number) {
+/** Choose a level from 0 to VOLUME_STEPS. This also switches it on. */
+export function setLevel(kind: SoundKind, level: number) {
   settings[kind] = true;
-  settings[`${kind}Level`] = Math.max(0, Math.min(VOLUME_STEPS, settings[`${kind}Level`] + step));
+  settings[`${kind}Level`] = Math.max(0, Math.min(VOLUME_STEPS, level));
 }
+
+/** Turn it up (1) or down (-1) a step. */
+export const changeLevel = (kind: SoundKind, step: number) => setLevel(kind, settings[`${kind}Level`] + step);
