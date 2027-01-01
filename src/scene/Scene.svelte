@@ -34,7 +34,7 @@
     ui.score = world.score;
     ui.multiplier = Math.round(world.multiplier * 10) / 10;
     ui.doubles = world.doubles;
-    ui.lives = world.lives;
+    ui.lives = world.lives - finale.livesAhead;
     ui.level = world.level;
     ui.worldIndex = world.worldIndex;
     ui.boss = world.boss?.rank ?? null;

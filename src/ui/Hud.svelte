@@ -197,7 +197,7 @@
   {/if}
 
   <!-- These messages stay in place (hidden) while paused, or they would play again afterwards. -->
-  {#if inRound && ui.pickupCount > 0}
+  {#if (inRound || (ui.ending && ui.won)) && ui.pickupCount > 0}
     <!-- Re-created on every pickup, which restarts its animation. -->
     {#key ui.pickupCount}
       <div class={{ pickup: true, hidden: ui.state === 'paused' }} style:--glow={css(POWERUP_COLORS[ui.lastPickup])}>{T.pickup[ui.lastPickup]}</div>

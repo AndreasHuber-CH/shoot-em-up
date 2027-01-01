@@ -7,12 +7,13 @@
  *
  * The scene also asks here about the break after every other lost life, see setback.ts.
  *
- * For the World, the round is over at once and the score is settled. This only looks good, so it
- * lives outside world.ts on purpose, since every change there turns all scores gray.
+ * For the World, the round is over at once and the score is settled, apart from an extra life in the
+ * way of the leaving ship. This lives outside world.ts on purpose, since every change there turns all
+ * scores gray.
  */
 import { breakupAge, breakupOf, flight, type Breakup } from './breakup';
-import { BOSS, COLORS, POWERUP_COLORS, WORLD } from './config';
-import type { Boss } from './entities';
+import { BOSS, COLORS, LIFE_BONUS, PLAYER, POWERUP, POWERUP_COLORS, WORLD } from './config';
+import type { Boss, PowerUp } from './entities';
 import type { Input } from './input';
 import { Setback } from './setback';
 import type { World } from './world';
@@ -61,6 +62,11 @@ export class Finale {
   private fanfare = false;
   /** The side of the wing that breaks off first, which is also where the ship turns. */
   private firstSide: -1 | 1 = 1;
+
+  /** Items that the ship will fly through when it leaves. */
+  private inTheWay: PowerUp[] = [];
+  /** Lives among them. They count from the start, but the HUD should only show them once they're caught. */
+  livesAhead = 0;
 
   readonly setback: Setback;
 
@@ -178,9 +184,47 @@ export class Finale {
     this.popCd = 0;
     if (world.won && this.fanfare) world.sounds = world.sounds.filter((s) => s.type !== 'victory');
     this.firstSide = Math.random() < 0.5 ? -1 : 1;
+    this.inTheWay = [];
+    this.livesAhead = 0;
+    if (world.won) this.catchItems();
     world.player.muzzle = 0; // or a flash of the last shot would stay
     // The fire of the hit clears quickly, or its glow would hide the ship breaking apart.
     if (this.breaking) for (const q of world.effects.particles) q.life *= 0.4;
+  }
+
+  /**
+   * The World doesn't collect anything after the end, but flying right through an extra life without
+   * getting it would be a bad surprise. The score is recorded right away, so this must count now.
+   */
+  private catchItems() {
+    const { world } = this;
+    const { player: p } = world;
+    const reach = PLAYER.radius + POWERUP.radius;
+    this.inTheWay = world.powerUps.filter((u) => !u.dead && Math.abs(u.x - p.x) < reach && u.z < p.z + reach);
+    for (const u of this.inTheWay) {
+      if (u.kind !== 'life') continue;
+      if (world.lives < POWERUP.maxLives) {
+        world.lives++;
+        world.score += LIFE_BONUS;
+        this.livesAhead++;
+      } else world.score += POWERUP.bonusScore;
+    }
+  }
+
+  /** Shows that an item was caught, as soon as the ship gets there. */
+  private showCaught() {
+    const { world } = this;
+    const { effects, player: p } = world;
+    for (const u of this.inTheWay) {
+      if (u.dead || u.z < p.z - PLAYER.radius) continue;
+      u.dead = true;
+      if (u.kind === 'life' && this.livesAhead > 0) this.livesAhead--;
+      world.lastPickup = u.kind;
+      world.pickupCount++;
+      world.sound('powerUp', u.x);
+      effects.ring(u.x, u.z, POWERUP_COLORS[u.kind], 2.5, 0.3);
+      effects.explode(u.x, u.z, POWERUP_COLORS[u.kind], 12, 7);
+    }
   }
 
   /** Explosions for everything that happened to a boss that falls apart in this step. The last one gets bigger ones. */
@@ -257,6 +301,7 @@ export class Finale {
       p.thrust += ((flying > 0 ? 1 : -0.6) - p.thrust) * Math.min(1, dt * 6);
       p.z += (flying > 0 ? -40 * flying : 1.5) * dt; // first back a little, to gather speed
       effects.engineTrail(p, dt);
+      this.showCaught();
     }
     this.fireworks(dt);
   }

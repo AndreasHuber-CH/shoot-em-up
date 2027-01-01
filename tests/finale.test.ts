@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { breakupOf, flight, placeOf } from '../src/game/breakup';
-import { BOSS } from '../src/game/config';
+import { BOSS, LIFE_BONUS, POWERUP } from '../src/game/config';
 import { Finale, LOST, VICTORY_TITLE, WON } from '../src/game/finale';
 import type { Input } from '../src/game/input';
 import { WORLDS } from '../src/game/worlds';
@@ -200,5 +200,48 @@ describe('how bosses fall apart', () => {
     let sounds = 0;
     run(BOSS.deathTime - 0.1, () => (sounds += world.sounds.filter((s) => s.type === 'explosionSmall').length));
     expect(sounds).toBe(8);
+  });
+});
+
+describe('items in the way of the leaving ship', () => {
+  /** Wins with these items on the screen. */
+  function win(items: { kind: 'life' | 'bomb'; x: number; z: number }[], lives = 3) {
+    const r = round();
+    r.world.level = WORLDS.length;
+    Object.assign(r.world.player, { x: 2, z: 5 });
+    r.world.lives = lives;
+    const before = r.world.score;
+    r.world.powerUps.push(...items.map((i) => ({ ...i, t: 0, dead: false })));
+    r.world.nextLevel();
+    r.run(DT);
+    return { ...r, points: () => r.world.score - before };
+  }
+
+  test('an extra life counts at once, and shows when the ship gets there', () => {
+    const { world, finale, run, points } = win([{ kind: 'life', x: 3, z: -12 }]);
+    expect([world.lives, points(), finale.livesAhead, world.pickupCount]).toEqual([4, 4 * LIFE_BONUS, 1, 0]);
+    let sounds = 0;
+    run(WON.end, () => (sounds += world.sounds.filter((s) => s.type === 'powerUp').length));
+    expect([world.lives, points(), finale.livesAhead, world.pickupCount]).toEqual([4, 4 * LIFE_BONUS, 0, 1]);
+    expect(world.lastPickup).toBe('life');
+    expect(world.powerUps).toEqual([]);
+    expect(sounds).toBe(1);
+  });
+
+  test('others stay out of reach', () => {
+    const { world, points, run } = win([
+      { kind: 'life', x: 5, z: -12 },
+      { kind: 'life', x: 2, z: 12 },
+    ]);
+    run(WON.end);
+    expect([world.lives, points(), world.pickupCount]).toEqual([3, 3 * LIFE_BONUS, 0]);
+  });
+
+  test('more lives than allowed are worth the usual points', () => {
+    const { world, finale, points, run } = win([{ kind: 'life', x: 2, z: -5 }], POWERUP.maxLives);
+    expect([world.lives, finale.livesAhead]).toEqual([POWERUP.maxLives, 0]);
+    expect(points()).toBe(POWERUP.maxLives * LIFE_BONUS + POWERUP.bonusScore);
+    run(WON.end);
+    expect(world.pickupCount).toBe(1);
   });
 });
