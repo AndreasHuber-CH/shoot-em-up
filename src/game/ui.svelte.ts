@@ -41,10 +41,12 @@ export const ui = $state({
   touch: typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches,
 });
 
-/** Volume sliders go from 0 to this many steps. */
-export const VOLUME_STEPS = 10;
+/** Sliders go up to this many steps. */
+export const SLIDER_STEPS = 10;
 /** The step that plays at the volume the sounds were designed for, and the default; higher boosts. */
 const DESIGN_STEP = 8;
+/** Percent per step of the sensitivity. The default is the fourth step, 100%. */
+export const SENSITIVITY_STEP = 25;
 
 const DEFAULTS = {
   bloom: true,
@@ -55,9 +57,13 @@ const DEFAULTS = {
   music: true,
   effectsLevel: DESIGN_STEP,
   musicLevel: DESIGN_STEP,
+  /** Of steering with a finger, a trackpad or the mouse. */
+  sensitivityLevel: 100 / SENSITIVITY_STEP,
 };
 /** The two kinds of sound, each with a switch and a level. */
 export type SoundKind = 'effects' | 'music';
+/** Settings with a level. */
+export type Slider = SoundKind | 'sensitivity';
 type Settings = typeof DEFAULTS;
 
 const STORAGE_KEY = 'shmup.settings';
@@ -102,11 +108,15 @@ export function toggleSound(kind: SoundKind) {
   if (on && settings[`${kind}Level`] === 0) settings[`${kind}Level`] = DESIGN_STEP;
 }
 
-/** Choose a level from 0 to VOLUME_STEPS. This also switches it on. */
-export function setLevel(kind: SoundKind, level: number) {
-  settings[kind] = true;
-  settings[`${kind}Level`] = Math.max(0, Math.min(VOLUME_STEPS, level));
+/** Choose a level up to SLIDER_STEPS. This also switches a sound on. Only sounds go down to 0. */
+export function setLevel(slider: Slider, level: number) {
+  const isSound = slider !== 'sensitivity';
+  if (isSound) settings[slider] = true;
+  settings[`${slider}Level`] = Math.max(isSound ? 0 : 1, Math.min(SLIDER_STEPS, level));
 }
 
 /** Turn it up (1) or down (-1) a step. */
-export const changeLevel = (kind: SoundKind, step: number) => setLevel(kind, settings[`${kind}Level`] + step);
+export const changeLevel = (slider: Slider, step: number) => setLevel(slider, settings[`${slider}Level`] + step);
+
+/** What finger and mouse movements are multiplied with, 1 = as designed. */
+export const steeringFactor = () => (Math.max(1, Math.min(SLIDER_STEPS, settings.sensitivityLevel)) * SENSITIVITY_STEP) / 100;

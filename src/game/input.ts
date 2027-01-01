@@ -51,7 +51,9 @@ export class Input {
   private moved = { x: 0, y: 0 };
   /** Called when the mouse stops steering, for example because the player pressed Esc. */
   onMouseReleased = () => {};
-  /** Finger or mouse movement since the last frame, in play-area widths. */
+  /** How far the ship goes for the same movement of finger or mouse, 1 = about as far as the finger. */
+  sensitivity = 1;
+  /** Finger or mouse movement since the last frame, in play-area widths, with the sensitivity applied. */
   private drag = { x: 0, z: 0 };
 
   constructor() {
@@ -185,20 +187,23 @@ export class Input {
     this.lastY = e.clientY;
   };
 
+  /** Move the ship by this many pixels of finger or mouse. */
+  private steer(x: number, y: number) {
+    const scale = this.sensitivity / stageWidth();
+    this.drag.x += x * scale;
+    this.drag.z += y * scale;
+  }
+
   private onPointerMove = (e: PointerEvent) => {
     if (e.pointerId !== this.touchId) return;
-    const w = stageWidth();
-    this.drag.x += (e.clientX - this.lastX) / w;
-    this.drag.z += (e.clientY - this.lastY) / w;
+    this.steer(e.clientX - this.lastX, e.clientY - this.lastY);
     this.lastX = e.clientX;
     this.lastY = e.clientY;
   };
 
   private onMouseMove = (e: MouseEvent) => {
     if (!this.mouse) return;
-    const w = stageWidth();
-    this.drag.x += e.movementX / w;
-    this.drag.z += e.movementY / w;
+    this.steer(e.movementX, e.movementY);
     this.moved.x += e.movementX;
     this.moved.y += e.movementY;
     if (Math.hypot(this.moved.x, this.moved.y) > AUTO_FIRE_DISTANCE) this.autoFire = true;

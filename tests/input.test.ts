@@ -117,3 +117,22 @@ test('a finger steers and fires while it is down', () => {
   send('pointerup', finger);
   expect(input.fire).toBe(false);
 });
+
+test('a higher sensitivity steers further, but firing starts at the same movement', async () => {
+  const { input, send } = openPage();
+  input.sensitivity = 2;
+  const finger = { pointerId: 1, pointerType: 'touch' };
+  send('pointerdown', { ...finger, clientX: 100, clientY: 100 });
+  send('pointermove', { ...finger, clientX: 160, clientY: 130 });
+  expect(input.dragDelta.x).toBeCloseTo(0.2);
+  expect(input.dragDelta.z).toBeCloseTo(0.1);
+  send('pointerup', finger);
+  input.endFrame();
+
+  await input.captureMouse();
+  send('mousemove', { movementX: 6, movementY: 0 });
+  expect(input.dragDelta.x).toBeCloseTo(0.02);
+  expect(input.fire).toBe(false);
+  send('mousemove', { movementX: 6, movementY: 0 });
+  expect(input.fire).toBe(true);
+});

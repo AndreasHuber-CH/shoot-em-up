@@ -9,7 +9,7 @@
   import { recordScore } from './game/players.svelte';
   import { clearSavedRound, pauseAndSave, restoreRound } from './game/save';
   import { createTakeOver } from './game/take-over.svelte';
-  import { saveSettings, settings, soundGain, toggleSound, ui } from './game/ui.svelte';
+  import { saveSettings, settings, soundGain, steeringFactor, toggleSound, ui } from './game/ui.svelte';
   import { watchForUpdate } from './game/update.svelte';
   import { World } from './game/world';
   import Scene from './scene/Scene.svelte';
@@ -85,6 +85,10 @@
   $effect(() => {
     sfx.setActive(ui.active);
     music.setActive(ui.active);
+  });
+
+  $effect(() => {
+    input.sensitivity = steeringFactor();
   });
 
   $effect(() => {

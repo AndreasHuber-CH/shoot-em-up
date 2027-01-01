@@ -9,7 +9,7 @@
   import { fullscreenHelps } from '../game/fullscreen';
   import { t, toggleLang } from '../game/i18n.svelte';
   import type { Input } from '../game/input';
-  import { changeLevel, isSoundOn, setLevel, settings, toggleSound, ui, VOLUME_STEPS, type SoundKind } from '../game/ui.svelte';
+  import { changeLevel, isSoundOn, SENSITIVITY_STEP, setLevel, settings, SLIDER_STEPS, toggleSound, ui, type Slider, type SoundKind } from '../game/ui.svelte';
   import { swallowClick } from './press';
   import { versionText } from './version';
 
@@ -21,6 +21,7 @@
 
   type Row =
     | { kind: 'sound'; key: SoundKind; shortcut: string }
+    | { kind: 'sensitivity'; key: 'sensitivity' }
     | { kind: 'toggle'; key: 'bloom' | 'fullscreen'; shortcut: string }
     | { kind: 'lang'; shortcut: string }
     | { kind: 'back' };
@@ -28,6 +29,7 @@
   const rows = $derived<Row[]>([
     { kind: 'sound', key: 'effects', shortcut: 'M' },
     { kind: 'sound', key: 'music', shortcut: 'N' },
+    { kind: 'sensitivity', key: 'sensitivity' },
     { kind: 'toggle', key: 'bloom', shortcut: 'B' },
     ...(fullscreenHelps() ? [{ kind: 'toggle', key: 'fullscreen', shortcut: 'F' } as const] : []),
     { kind: 'lang', shortcut: 'L' },
@@ -42,14 +44,17 @@
   const version = $derived(versionText());
 
   function label(row: Row) {
-    if (row.kind === 'sound' || row.kind === 'toggle') return T[row.key];
+    if ('key' in row) return T[row.key];
     if (row.kind === 'lang') return T.language;
     return T.back;
   }
 
+  const isOn = (slider: Slider) => slider === 'sensitivity' || isSoundOn(slider);
+  const percent = (slider: Slider) => settings[`${slider}Level`] * (slider === 'sensitivity' ? SENSITIVITY_STEP : 100 / SLIDER_STEPS);
+
   /** Short sound so the new effects level can be heard right away. */
-  function preview(kind: SoundKind) {
-    if (kind === 'effects') setTimeout(() => sfx.play('pause'));
+  function preview(slider: Slider) {
+    if (slider === 'effects') setTimeout(() => sfx.play('pause'));
   }
 
   /** dir: -1 = left, 1 = right, 0 = activate (ENTER/SPACE). */
@@ -58,6 +63,8 @@
       if (dir === 0) toggleSound(row.key);
       else changeLevel(row.key, dir);
       preview(row.key);
+    } else if (row.kind === 'sensitivity') {
+      if (dir !== 0) changeLevel(row.key, dir);
     } else if (row.kind === 'toggle') {
       settings[row.key] = !settings[row.key];
     } else if (row.kind === 'lang') {
@@ -93,7 +100,7 @@
     action();
   }
 
-  /** Touch / click: select the row and act on it (sound rows also have − / + buttons). */
+  /** Touch / click: select the row and act on it (rows with a level also have − / + buttons). */
   function onRowTap(e: PointerEvent, i: number) {
     e.stopPropagation();
     swallowClick();
@@ -109,48 +116,48 @@
   }
 
   /** Press on the bar or drag along it: the level goes up to the square under the pointer. */
-  function onBarPress(e: PointerEvent & { currentTarget: HTMLElement }, kind: SoundKind, i: number) {
+  function onBarPress(e: PointerEvent & { currentTarget: HTMLElement }, slider: Slider, i: number) {
     e.stopPropagation();
     swallowClick();
     chosen = i;
     e.currentTarget.setPointerCapture(e.pointerId); // so dragging goes on next to the bar
-    pickLevel(e, kind);
+    pickLevel(e, slider);
   }
 
-  function pickLevel(e: PointerEvent & { currentTarget: HTMLElement }, kind: SoundKind) {
+  function pickLevel(e: PointerEvent & { currentTarget: HTMLElement }, slider: Slider) {
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
     const { left, width } = e.currentTarget.getBoundingClientRect();
     // Not down to 0: switching off is what the rest of the row does.
-    const level = Math.max(1, Math.min(VOLUME_STEPS, Math.ceil(((e.clientX - left) / width) * VOLUME_STEPS)));
-    if (isSoundOn(kind) && level === settings[`${kind}Level`]) return;
-    setLevel(kind, level);
-    preview(kind);
+    const level = Math.max(1, Math.min(SLIDER_STEPS, Math.ceil(((e.clientX - left) / width) * SLIDER_STEPS)));
+    if (isOn(slider) && level === settings[`${slider}Level`]) return;
+    setLevel(slider, level);
+    preview(slider);
   }
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
 
-{#snippet level(kind: SoundKind, i: number)}
+{#snippet level(slider: Slider, i: number)}
   {#if ui.touch}
     <button class="step" onpointerdown={(e) => onStep(e, i, -1)}>−</button>
   {:else}
     <span
-      class={{ bar: true, off: !isSoundOn(kind) }}
+      class={{ bar: true, off: !isOn(slider) }}
       role="slider"
       tabindex="-1"
-      aria-label={T[kind]}
-      aria-valuemin={0}
-      aria-valuemax={VOLUME_STEPS}
-      aria-valuenow={settings[`${kind}Level`]}
-      onpointerdown={(e) => onBarPress(e, kind, i)}
-      onpointermove={(e) => pickLevel(e, kind)}
+      aria-label={T[slider]}
+      aria-valuemin={slider === 'sensitivity' ? 1 : 0}
+      aria-valuemax={SLIDER_STEPS}
+      aria-valuenow={settings[`${slider}Level`]}
+      onpointerdown={(e) => onBarPress(e, slider, i)}
+      onpointermove={(e) => pickLevel(e, slider)}
     >
-      {#each { length: VOLUME_STEPS }, step (step)}
-        <span class={{ square: true, filled: step < settings[`${kind}Level`] }}></span>
+      {#each { length: SLIDER_STEPS }, step (step)}
+        <span class={{ square: true, filled: step < settings[`${slider}Level`] }}></span>
       {/each}
     </span>
   {/if}
-  <span class={{ pct: true, off: !isSoundOn(kind) }}>{isSoundOn(kind) ? `${settings[`${kind}Level`] * 10}%` : T.off}</span>
+  <span class={{ pct: true, off: !isOn(slider) }}>{isOn(slider) ? `${percent(slider)}%` : T.off}</span>
   {#if ui.touch}
     <button class="step" onpointerdown={(e) => onStep(e, i, 1)}>+</button>
   {/if}
@@ -164,7 +171,7 @@
         <span class="cursor">{i === selected ? '▸' : ''}</span>
         <span class="name">{label(row)}</span>
         <span class="value">
-          {#if row.kind === 'sound'}
+          {#if row.kind === 'sound' || row.kind === 'sensitivity'}
             {@render level(row.key, i)}
           {:else if row.kind === 'toggle'}
             <span class={{ off: !settings[row.key] }}>{settings[row.key] ? T.on : T.off}</span>
@@ -264,6 +271,7 @@
   .bar {
     display: flex;
     padding: 5px 0;
+    outline: none; /* the row is highlighted already */
     color: #35e8ff;
   }
 

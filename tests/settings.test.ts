@@ -10,7 +10,7 @@ async function load(saved?: unknown) {
   return import('../src/game/ui.svelte');
 }
 
-const DEFAULTS = { bloom: true, fullscreen: true, effects: true, music: true, effectsLevel: 8, musicLevel: 8 };
+const DEFAULTS = { bloom: true, fullscreen: true, effects: true, music: true, effectsLevel: 8, musicLevel: 8, sensitivityLevel: 4 };
 const OLD = { bloom: true, sound: true, music: true, masterVolume: 8, sfxVolume: 8, musicVolume: 8 };
 
 describe('saved settings', () => {
@@ -60,4 +60,17 @@ describe('sound', () => {
     toggleSound('effects');
     expect([isSoundOn('effects'), settings.effectsLevel]).toEqual([true, 8]);
   });
+});
+
+test('the sensitivity starts at 100% and stays between 25% and 250%', async () => {
+  const { changeLevel, setLevel, settings, steeringFactor } = await load();
+  expect(steeringFactor()).toBe(1);
+  changeLevel('sensitivity', 1);
+  expect(steeringFactor()).toBe(1.25);
+  setLevel('sensitivity', 0);
+  expect(steeringFactor()).toBe(0.25);
+  setLevel('sensitivity', 99);
+  expect(steeringFactor()).toBe(2.5);
+  settings.sensitivityLevel = -5; // damaged
+  expect(steeringFactor()).toBe(0.25);
 });

@@ -19,7 +19,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 - Leaving the page pauses the round and saves it in the browser, so it can go on later, even after a reload. Animations, music and sound stop while the window is in the background, to save battery.
 - The start screen and the settings show when the running version was built. The start screen and the pause screen offer an update once a newer one is published. On the pause screen, the offer is green if the round can go on afterwards, and red if it would be lost because the rules changed.
 - English, French and German.
-- A settings menu with the volume of effects and music; settings are remembered in the browser.
+- A settings menu with the volume of effects and music, and the sensitivity of steering by touch, trackpad or mouse; settings are remembered in the browser.
 
 ## Controls
 
@@ -35,6 +35,7 @@ A vertical-scrolling shoot 'em up in the browser, in a 2.5D top-down view. Every
 | Bloom on/off | B | Settings menu | Settings menu |
 | Effects on/off | M | Settings menu | Settings menu |
 | Music on/off | N | Settings menu | Settings menu |
+| Sensitivity, 25% to 250% | Settings menu | Settings menu | Settings menu |
 | Full screen while playing on/off (only offered where it makes the game at least 10% bigger, so not on an upright phone) | F | Settings menu | Settings menu |
 | Language | L | Settings menu | Settings menu |
 
