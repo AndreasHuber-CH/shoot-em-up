@@ -73,7 +73,14 @@ export function powerUpTexture(kind: PowerUpKind) {
   g.lineCap = g.lineJoin = 'round';
   ICONS[kind](g);
 
-  const texture = new THREE.CanvasTexture(canvas);
+  // A copy of the pixels and not the canvas itself: phones may wipe canvases while the game is in the
+  // background. After that the items would be invisible, and seem to appear only when they're caught.
+  const texture = new THREE.DataTexture(g.getImageData(0, 0, SIZE, SIZE).data, SIZE, SIZE);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = true;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
   return texture;
 }
